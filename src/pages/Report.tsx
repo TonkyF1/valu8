@@ -54,6 +54,8 @@ import { stripSaleFeedback } from "@/lib/saleFeedback";
 import { useAuth } from "@/contexts/AuthContext";
 import { getSaleFeedback } from "@/lib/saleFeedback";
 import { GuestSavePrompt } from "@/components/report/GuestSavePrompt";
+import { EmailValuationBox } from "@/components/EmailValuationBox";
+import { OPEN_CHECKOUT_EVENT, PriceUnlock } from "@/components/tesla/CheckoutParts";
 import { claimGuestValuations, clearReturnTo, isGuestValuation, peekGuestToken, setReturnTo } from "@/lib/guest";
 import { priceBandGeometry } from "@/lib/priceBand";
 import { ReportNav, SoldItPrompt, useReportSections } from "@/components/report/ReportNav";
@@ -887,9 +889,14 @@ export default function Report() {
                   </p>
                 )}
                 {offerFirst ? (
-                  <p className="mt-3 text-[13px] leading-relaxed text-foreground/90 max-w-[48ch]" data-testid="offer-line">
-                    {reportOfferLine({ isRange: !!reportPriceRange(r, normaliseReportPricing(r).privateSale), intent: reportIntent })}
-                  </p>
+                  <>
+                    {/* On phones the teaser lines below say the same thing, so the unlock stays on the first screen. */}
+                    <p className="mt-3 text-[13px] leading-relaxed text-foreground/90 max-w-[48ch] max-md:hidden" data-testid="offer-line">
+                      {reportOfferLine({ isRange: !!reportPriceRange(r, normaliseReportPricing(r).privateSale), intent: reportIntent })}
+                    </p>
+                    {/* Phones: unlock straight under the price, with blurred placeholder teasers (no paid figures in the page). */}
+                    <PriceUnlock intent={reportIntent} where="report" rows={2} onUnlock={() => window.dispatchEvent(new Event(OPEN_CHECKOUT_EVENT))} />
+                  </>
                 ) : priceExtras}
               </div>
             )}
@@ -1051,6 +1058,10 @@ export default function Report() {
 
         {enforcedPremium && !premium && !(r as any)?.valuationUnavailable && (
           <ReportCheckout valuationId={v.id} verifying={verifyingPayment} onPaid={() => { void checkPaid(); }} car={{ name: titleDisplay, registration: v.registration }} />
+        )}
+        {/* Not ready to pay: keep the free valuation by email (owner only; opt-in, one email). */}
+        {offerFirst && !isShared && ((isGuest && isGuestValuation(v.id)) || (user && (v as any).user_id === user.id)) && Number(r?.values?.privateSale) > 0 && (
+          <div className="mb-6 -mt-2"><EmailValuationBox valuationId={v.id} isGuest={isGuest} defaultEmail={user?.email || undefined} /></div>
         )}
 
         {/* What moved your price + how sure we are: free and Premium (free: below the offer, so the offer follows the price). */}

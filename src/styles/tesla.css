@@ -308,3 +308,27 @@
   html.cookie-open .t8-idle .t8-car{width:min(280px,76vw)}
   html.cookie-open .t8-idle .t8-arc{transform:translateX(-50%) scale(.72);transform-origin:50% 0}
 }
+/* conv-1: compact checkout sheet (wallets first), folded "What's in" and the phone-only unlock under the price */
+.t8-co-car-slim{padding:6px 12px 6px 6px}
+.t8-co-car-slim>img{width:64px;height:36px}
+.t8-co-car-slim .t8-mp{height:20px;margin-top:2px}
+.t8-co-car-slim .t8-mp span{font-size:13px}
+.t8-wi-fold{margin-top:0}
+.t8-wi-fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:40px;cursor:pointer;list-style:none;font:600 14px Inter,sans-serif;letter-spacing:-.01em;color:var(--t8-fg,#F7F5F3)}
+.t8-wi-fold>summary::-webkit-details-marker{display:none}
+.t8-wi-fold>summary>span{font-size:18px;line-height:1;color:#00D6C8;transition:transform .2s ease}
+.t8-wi-fold[open]>summary>span{transform:rotate(45deg)}
+.t8-wi-fold>ul{margin-top:10px}
+.v8-pu{display:none}
+@media (max-width:767px){
+  .v8-pu{display:block;width:100%;max-width:520px;margin:14px auto 0;text-align:left;box-sizing:border-box}
+  .v8-pu[data-where=home]{padding:0 16px}
+  .v8-pu[data-where=report]{margin-top:16px}
+  .v8-pu-rows{list-style:none;margin:0;padding:4px 14px;border-radius:14px;background:#141414;border:1px solid rgba(255,255,255,.08)}
+  .v8-pu-rows li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;font:400 13.5px/1.3 Inter,sans-serif;color:#D9D7D4}
+  .v8-pu-rows li+li{border-top:1px solid rgba(255,255,255,.06)}
+  .v8-pu-rows .v{flex:none;font:600 15px Inter,sans-serif;color:#F7F5F3;filter:blur(6px);user-select:none;-webkit-user-select:none;pointer-events:none}
+  .v8-pu-btn{width:100%;margin-top:10px;background:#00D6C8;color:#0F0F0F}
+  .v8-pu-note{margin:8px 0 0;font-size:12px;line-height:1.35;color:#9A9A9A;text-align:center}
+}
+.v8-ev{margin-top:16px;padding:14px;border-radius:14px;background:#141414;border:1px solid rgba(255,255,255,.08);text-align:left}

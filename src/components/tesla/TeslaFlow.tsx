@@ -19,6 +19,8 @@ import { reportPriceRange } from "../../../supabase/functions/_shared/cheapRange
 const loadCheckout = () => import("@/components/ReportCheckout");
 const ElementsCheckout = lazy(() => loadCheckout().then((m) => ({ default: m.ElementsCheckout })));
 import { CheckoutSheet } from "./CheckoutSheet";
+import { EmailValuationBox } from "@/components/EmailValuationBox";
+import { CheckoutIncludes, CheckoutIntro, PriceUnlock } from "./CheckoutParts";
 import { closeKeyboard, scrollPageTop } from "@/lib/scrollTop";
 import { priceMovers, type PriceMover } from "@/lib/priceMovers";
 import { PriceMovers } from "@/components/report/PriceMovers";
@@ -628,6 +630,10 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
                 {grade && (
                   <div className="t8-grade" style={{ color: grade.color, borderColor: `${grade.color}59`, background: `${grade.color}14` }} aria-label={`Car grade: ${grade.label}`}>{grade.label}</div>
                 )}
+                {/* Phones: the £2.99 unlock straight under the price, on the first screen (the full card stays further down). */}
+                {refined && valuationId && (
+                  <PriceUnlock intent={intent} where="home" onUnlock={() => { track("offer_click", "price_unlock"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }} />
+                )}
               </>
             ) : (
               <>
@@ -728,6 +734,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             </div>
             <button type="button" className="t8-btn" style={{ marginTop: 16 }} data-testid="offer-button" onClick={() => { track("offer_click"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }}>{PREMIUM_CTA}</button>
             <p className="bs-reass"><b>One-off payment.</b> {MONEY_BACK}</p>
+            {/* Not ready to pay: keep the free valuation by email (opt-in, one email). */}
+            <EmailValuationBox valuationId={valuationId} isGuest={!user} defaultEmail={user?.email || undefined} />
             <p className="t8-note"><Link to={`/valuation/${valuationId}`}>See my free report</Link> · <button type="button" className="t8-link" onClick={reset}>Value another car</button></p>
           </div>
         )}
@@ -887,29 +895,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             <Suspense fallback={<div className="t8-co-wait" role="status" aria-live="polite">Loading secure checkout…</div>}>
             <ElementsCheckout valuationId={valuationId} email={user?.email || undefined} onPaid={() => navigate(`/valuation/${valuationId}?intent=${getIntent()}`, { replace: viewOf(locRef.current.state) === "checkout" })} onClose={close}
               title={PREMIUM_TITLE} hideHeader
-              intro={
-                <>
-                  {lookup && (
-                    <div className="t8-co-car">
-                      <img src={carSrc} alt="" width={96} height={54} />
-                      <div className="t8-co-tx">
-                        <div className="t8-co-n">{name}</div>
-                        {lookup.registration && <span className="t8-mp"><img src="/uk-flag.svg" alt="" /><span>{fmtReg(lookup.registration)}</span></span>}
-                      </div>
-                      <div className="t8-co-pr">£2.99</div>
-                    </div>
-                  )}
-                  <div className="v8-forl"><span>This report is for</span><IntentSwitch size="xs" where="checkout" /></div>
-                  <div className="t8-wi" data-testid="premium-includes" key={intent}>
-                    <h3>What's in your {PREMIUM_NAME}</h3>
-                    <ul>
-                      {includesFor(intent).map((i) => (
-                        <li key={i}><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="8.25" fill="rgba(0,214,200,.14)" stroke="#00D6C8" strokeWidth="1.2" /><path d="M5.6 9.2l2.2 2.2 4.6-4.7" stroke="#1AFFF0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{i}</span></li>
-                      ))}
-                    </ul>
-                  </div>
-                </>
-              } />
+              intro={lookup ? <CheckoutIntro car={{ name, registration: lookup.registration ? fmtReg(lookup.registration) : null }} carSrc={carSrc} /> : undefined}
+              after={<CheckoutIncludes intent={intent} />} />
             </Suspense>
           ); }}
         </CheckoutSheet>
