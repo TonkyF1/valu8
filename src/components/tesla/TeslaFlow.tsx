@@ -756,6 +756,13 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             <div className="t8-intent">
               <div className="t8-k">Are you buying or selling?</div>
               <IntentSwitch size="sm" where="details" />
+              {/* Buying: a compact carVertical history-check strip right where "I'm Buying" is chosen (this car's reg as sub3).
+                  The result screen keeps its own home_result_buying card; this step and the result are never on screen together. */}
+              {intent === "buying" && (
+                <div data-testid="buying-select-cv">
+                  <HistoryCheckButton variant="inline" registration={lookup.registration} placement="buying_select" />
+                </div>
+              )}
             </div>
             {guestLimit && <GuestLimit message={guestLimit} premium={premiumBusy && limitKind === "free"} />}
             <div className="t8-factgrid t8-stagger">
