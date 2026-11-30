@@ -6,7 +6,7 @@ export const HISTORY_CHECK_URL = "https://www.carvertical.deal/4BZC6ZM/5DKLH2/?u
 
 /** Where on Valu8 a history-check link sits. Sent to carVertical as sub2 and logged (anonymously) on click. */
 export type HistoryPlacement =
-  | "report" | "report_premium" | "report_free" | "shared" | "home_result" | "home_result_buying" | "home"
+  | "report" | "report_premium" | "report_free" | "shared" | "home_result" | "home_result_buying" | "buying_select" | "home"
   | "value_model" | "value_year" | "guide" | "faq" | "check" | "history_page" | "history_page_form" | "email";
 
 /** Clean placement tag: lower-case letters, digits and underscores only. */
@@ -40,8 +40,11 @@ export const HISTORY_TITLE_BUYING = "Buying this car? Check its history first.";
 type Props = {
   registration?: string | null;
   placement?: HistoryPlacement;
-  /** "card" (default): full block. "line": one slim row for pages where it is a side note (homepage, FAQ). */
-  variant?: "card" | "line";
+  /**
+   * "card" (default): full block. "line": one slim row for pages where it is a side note (homepage, FAQ).
+   * "inline": a compact strip that sits right under a control (the "I'm Buying" choice in the valuation flow).
+   */
+  variant?: "card" | "line" | "inline";
   title?: string;
   body?: string;
   className?: string;
@@ -55,6 +58,23 @@ function Logo({ h = 16 }: { h?: number }) {
 export function HistoryCheckButton({ registration, placement, variant = "card", title = DEFAULT_TITLE, body = DEFAULT_BODY, className = "" }: Props = {}) {
   const href = historyCheckHref(registration, placement);
   const onClick = () => trackHistoryClick(placement);
+  if (variant === "inline") {
+    const reg = (registration ?? "").toUpperCase().replace(/\s+/g, "");
+    return (
+      <aside className={`v8-cvinline ${className}`} data-testid="history-check" data-variant="inline" aria-label="Vehicle history check">
+        <div className="v8-cvinline-row">
+          <div className="v8-cvinline-copy">
+            <Logo h={13} />
+            <p>Check finance, write-offs and mileage first.</p>
+          </div>
+          <a href={href} target="_blank" rel="sponsored noopener" onClick={onClick} className="v8-cvinline-cta" data-testid="history-check-link">
+            {reg ? "Check history" : "History check"} <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+        </div>
+        <p className="v8-cvinline-fine">{HISTORY_CHECK_COUPON_LINE} <span data-testid="history-check-disclosure">{HISTORY_CHECK_DISCLOSURE}</span></p>
+      </aside>
+    );
+  }
   if (variant === "line") {
     return (
       <aside className={`mx-auto max-w-3xl px-4 ${className}`} data-testid="history-check" data-variant="line" aria-label="Vehicle history check">
