@@ -477,10 +477,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "referral_shares_friend_valuation_id_fkey"
+            columns: ["friend_valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "referral_shares_valuation_id_fkey"
             columns: ["valuation_id"]
             isOneToOne: true
             referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_shares_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
             referencedColumns: ["id"]
           },
         ]
@@ -536,6 +550,13 @@ export type Database = {
             referencedRelation: "valuations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "report_purchases_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: false
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
         ]
       }
       sale_feedback: {
@@ -584,6 +605,13 @@ export type Database = {
             columns: ["valuation_id"]
             isOneToOne: true
             referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_feedback_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
             referencedColumns: ["id"]
           },
         ]
@@ -702,6 +730,13 @@ export type Database = {
             referencedRelation: "valuations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "valuation_feedback_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
         ]
       }
       valuation_pool: {
@@ -768,6 +803,13 @@ export type Database = {
             columns: ["valuation_id"]
             isOneToOne: true
             referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "valuation_pool_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
             referencedColumns: ["id"]
           },
         ]
@@ -866,6 +908,13 @@ export type Database = {
             columns: ["valuation_id"]
             isOneToOne: true
             referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_history_flags_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
             referencedColumns: ["id"]
           },
         ]
@@ -987,6 +1036,12 @@ export type Database = {
         }
         Relationships: []
       }
+      site_qa_sessions: {
+        Row: {
+          session_id: string | null
+        }
+        Relationships: []
+      }
       site_sessions: {
         Row: {
           device: string | null
@@ -1002,6 +1057,69 @@ export type Database = {
           session_id: string | null
           source: string | null
           utm_source: string | null
+        }
+        Relationships: []
+      }
+      valuations_real: {
+        Row: {
+          condition_score: number | null
+          created_at: string | null
+          guest_token_hash: string | null
+          id: string | null
+          make: string | null
+          mileage: number | null
+          model: string | null
+          mot_expiry: string | null
+          photo_urls: Json | null
+          private_value: number | null
+          registration: string | null
+          report: Json | null
+          service_notes: string | null
+          user_id: string | null
+          utm_campaign: string | null
+          utm_medium: string | null
+          utm_source: string | null
+          year: number | null
+        }
+        Insert: {
+          condition_score?: number | null
+          created_at?: string | null
+          guest_token_hash?: string | null
+          id?: string | null
+          make?: string | null
+          mileage?: number | null
+          model?: string | null
+          mot_expiry?: string | null
+          photo_urls?: Json | null
+          private_value?: number | null
+          registration?: string | null
+          report?: Json | null
+          service_notes?: string | null
+          user_id?: string | null
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          year?: number | null
+        }
+        Update: {
+          condition_score?: number | null
+          created_at?: string | null
+          guest_token_hash?: string | null
+          id?: string | null
+          make?: string | null
+          mileage?: number | null
+          model?: string | null
+          mot_expiry?: string | null
+          photo_urls?: Json | null
+          private_value?: number | null
+          registration?: string | null
+          report?: Json | null
+          service_notes?: string | null
+          user_id?: string | null
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          year?: number | null
         }
         Relationships: []
       }
