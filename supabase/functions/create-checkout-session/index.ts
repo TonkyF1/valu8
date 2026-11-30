@@ -1,10 +1,13 @@
 // Valu8 — Stripe Checkout Session (ui_mode=elements) for the one-off £2.99 Full Report.
 // Public (guests can buy; the valuation UUID is unguessable). Inactive (503) until
 // REPORT_CHECKOUT_ENABLED / REPORT_CHECKOUT_DEFAULT is on AND STRIPE_SECRET_KEY is set.
-// Returns { clientSecret }. Unlock is granted ONLY by stripe-webhook
+// Returns { clientSecret, sessionId }. Reopening the sheet for the same valuation sends the previous
+// sessionId (reuseSessionId) and gets that session back while it is still open, instead of a new one each time.
+// Unlock is granted ONLY by stripe-webhook
 // (checkout.session.completed / async_payment_succeeded).
 import { adminClient, corsHeaders, guard, json, premiumEnforced } from "../_shared/guard.ts";
 import { siteUrl, stripe, stripeConfigured } from "../_shared/stripe.ts";
+import { CHECKOUT_SESSION_ID_RE, reusableSession } from "../_shared/checkoutReuse.ts";
 
 // Live price "Full Valuation Report" £2.99 GBP one-off. Override with STRIPE_REPORT_PRICE_ID.
 const DEFAULT_REPORT_PRICE = "price_1UYCy92Eh7OGTq97k6YAUz9I";
@@ -44,6 +47,17 @@ Deno.serve(async (req) => {
     if (!v) return json({ error: "Valuation not found." }, 404);
     const { data: paid } = await db.from("report_purchases").select("id").eq("valuation_id", valuationId).eq("status", "paid").limit(1);
     if (paid && paid.length) return json({ alreadyPaid: true });
+
+    // Same valuation, sheet opened again: hand back the still-open session rather than minting another.
+    const reuseId = typeof body?.reuseSessionId === "string" && CHECKOUT_SESSION_ID_RE.test(body.reuseSessionId) ? body.reuseSessionId : null;
+    if (reuseId) {
+      try {
+        const prev = await stripe(`checkout/sessions/${reuseId}`, undefined, "GET");
+        if (reusableSession(prev, valuationId, intent)) return json({ clientSecret: prev.client_secret, sessionId: prev.id, reused: true });
+      } catch (e) {
+        console.error("create-checkout-session reuse", e instanceof Error ? e.message : e);
+      }
+    }
 
     const reg = String(v.registration ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
     const priceId = Deno.env.get("STRIPE_REPORT_PRICE_ID") || DEFAULT_REPORT_PRICE;
@@ -89,7 +103,7 @@ Deno.serve(async (req) => {
     for (const [pm, extra] of attempts) {
       try {
         const session = await stripe("checkout/sessions", { ...params, ...extra });
-        return json({ clientSecret: session.client_secret, pm });
+        return json({ clientSecret: session.client_secret, sessionId: session.id, pm });
       } catch (e) {
         lastErr = e;
         console.error("create-checkout-session attempt", pm, e instanceof Error ? e.message : e);

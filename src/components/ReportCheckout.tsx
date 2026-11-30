@@ -24,6 +24,7 @@ import { metaPixelLoaded } from "@/lib/metaPixel";
 import { getIntent, useIntent, type Intent } from "@/lib/intent";
 import { DIGITAL_CONSENT, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, PREMIUM_TITLE, includesFor } from "@/components/tesla/premium";
 import { CheckoutSheet } from "@/components/tesla/CheckoutSheet";
+import { CheckoutIncludes, CheckoutIntro, OPEN_CHECKOUT_EVENT } from "@/components/tesla/CheckoutParts";
 import { IntentSwitch } from "@/components/IntentSwitch";
 
 const PK = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined) || STRIPE_PUBLISHABLE_KEY;
@@ -177,9 +178,7 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <p data-testid="money-back" className="flex items-start gap-2 rounded-xl border border-[#00D6C8]/25 bg-[#00D6C8]/[0.06] px-3 py-2.5 text-[13px] leading-snug text-[#F7F5F3]">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00D6C8]" aria-hidden /> <span><b className="font-semibold">Money-back promise.</b> {MONEY_BACK}</span>
-      </p>
+      {/* Apple Pay / Google Pay first: on a phone with a wallet this is the first thing in the sheet. Card is the fallback below. */}
       <div className={expressReady ? "" : "hidden"}>
         <ExpressCheckoutElement
           onReady={(e) => {
@@ -216,6 +215,9 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
       >
         {submitting ? "Processing…" : "Pay £2.99"}
       </button>
+      <p data-testid="money-back" className="flex items-start gap-2 rounded-xl border border-[#00D6C8]/25 bg-[#00D6C8]/[0.06] px-3 py-2.5 text-[13px] leading-snug text-[#F7F5F3]">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00D6C8]" aria-hidden /> <span><b className="font-semibold">Money-back promise.</b> {MONEY_BACK}</span>
+      </p>
       <p data-testid="digital-consent" className="text-center text-[12px] leading-snug text-[#CFCFCF]">
         {DIGITAL_CONSENT} <a href="/terms#refunds" target="_blank" rel="noopener" className="underline underline-offset-2 text-[#F7F5F3]">Refunds and cancellation</a>
       </p>
@@ -226,9 +228,21 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
   );
 }
 
+/** Last checkout session per valuation and view (this tab only), so reopening the sheet reuses it while it is still open. */
+const SESSION_KEY = (valuationId: string, intent: string) => `v8_co_${valuationId}_${intent}`;
+export function rememberedCheckoutSession(valuationId: string, intent: string): string | null {
+  try { const v = sessionStorage.getItem(SESSION_KEY(valuationId, intent)); return v && /^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(v) ? v : null; } catch { return null; }
+}
+export function rememberCheckoutSession(valuationId: string, intent: string, sessionId: unknown) {
+  try {
+    if (typeof sessionId === "string" && sessionId) sessionStorage.setItem(SESSION_KEY(valuationId, intent), sessionId);
+    else sessionStorage.removeItem(SESSION_KEY(valuationId, intent));
+  } catch { /* private mode: just make a new session */ }
+}
+
 export const CHECKOUT_START_ERROR = "We couldn't open the secure checkout. Check your connection and try again. You haven't been charged.";
 
-export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = PREMIUM_TITLE, intro, hideHeader = false }: { valuationId: string; email?: string; onPaid?: () => void; onClose: () => void; title?: string; intro?: ReactNode; /** The sheet draws its own sticky header with the close X. */ hideHeader?: boolean }) {
+export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = PREMIUM_TITLE, intro, after, hideHeader = false }: { valuationId: string; email?: string; onPaid?: () => void; onClose: () => void; title?: string; /** One short line above the payment buttons (keep it small: wallets must stay on the first screen). */ intro?: ReactNode; /** Detail below the payment form, e.g. what's in the report. */ after?: ReactNode; /** The sheet draws its own sticky header with the close X. */ hideHeader?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   /** Set when the checkout itself could not start; shows Try again, which remounts Stripe with a fresh session. */
   const [startFailed, setStartFailed] = useState(false);
@@ -244,14 +258,18 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
     track("checkout_start");
     track("report_checkout");
     let data: unknown = null; let fnErr: unknown = null;
+    const intent = getIntent();
+    // Reopening the sheet: ask for the same open session back. "Try again" (attempt > 0) always starts fresh.
+    const reuseSessionId = attempt === 0 ? rememberedCheckoutSession(valuationId, intent) ?? undefined : undefined;
     try {
       ({ data, error: fnErr } = await supabase.functions.invoke("create-checkout-session", {
         // Anonymous funnel id + device class so the webhook can log report_purchased; metaConsent only
         // true when the visitor accepted advertising cookies and the Meta Pixel is switched on.
-        body: { valuationId, funnelSession: funnelSessionId(), funnelDevice: funnelDevice(), metaConsent: metaPixelLoaded(), intent: getIntent() },
+        body: { valuationId, funnelSession: funnelSessionId(), funnelDevice: funnelDevice(), metaConsent: metaPixelLoaded(), intent, reuseSessionId },
       }));
     } catch (e) { fnErr = e; }
     const d = data as any;
+    rememberCheckoutSession(valuationId, intent, d?.clientSecret ? d?.sessionId : null);
     if (d?.alreadyPaid) { onPaidRef.current?.(); throw new Error("already paid"); }
     if (fnErr || !d?.clientSecret) {
       setError(CHECKOUT_START_ERROR);
@@ -301,33 +319,8 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
             onRetry={() => { setError(null); setStartFailed(false); setAttempt((a) => a + 1); }} />
         </CheckoutElementsProvider>
       </div>
+      {after ? <div className="mt-3">{after}</div> : null}
     </div>
-  );
-}
-
-/** The same rich intro the homepage checkout sheet shows: the car, who the report is for, and what's in it. */
-function CheckoutIntro({ car, intent }: { car?: { name: string; registration?: string | null }; intent: Intent }) {
-  return (
-    <>
-      {car && (
-        <div className="t8-co-car" style={{ paddingLeft: 14 }}>
-          <div className="t8-co-tx">
-            <div className="t8-co-n">{car.name}</div>
-            {car.registration && <span className="t8-mp"><img src="/uk-flag.svg" alt="" /><span>{car.registration.toUpperCase()}</span></span>}
-          </div>
-          <div className="t8-co-pr">£2.99</div>
-        </div>
-      )}
-      <div className="v8-forl"><span>This report is for</span><IntentSwitch size="xs" where="checkout" /></div>
-      <div className="t8-wi" data-testid="premium-includes" key={intent}>
-        <h3>What's in your {PREMIUM_NAME}</h3>
-        <ul>
-          {includesFor(intent).map((i) => (
-            <li key={i}><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="8.25" fill="rgba(0,214,200,.14)" stroke="#00D6C8" strokeWidth="1.2" /><path d="M5.6 9.2l2.2 2.2 4.6-4.7" stroke="#1AFFF0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{i}</span></li>
-          ))}
-        </ul>
-      </div>
-    </>
   );
 }
 
@@ -350,6 +343,13 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
     );
     io.observe(el);
     return () => io.disconnect();
+  }, []);
+
+  // The phone-only unlock under the headline price (PriceUnlock) opens this same sheet.
+  useEffect(() => {
+    const openSheet = () => { track("offer_click", "price_unlock"); setOpen(true); };
+    window.addEventListener(OPEN_CHECKOUT_EVENT, openSheet);
+    return () => window.removeEventListener(OPEN_CHECKOUT_EVENT, openSheet);
   }, []);
 
   if (!PK) return null;
@@ -411,7 +411,7 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
         <CheckoutSheet title={PREMIUM_TITLE} label={`${PREMIUM_NAME} checkout`} onClose={() => setOpen(false)}>
           {(close) => (
             <ElementsCheckout valuationId={valuationId} email={email} onPaid={() => { close(); onPaid?.(); }} onClose={close}
-              title={PREMIUM_TITLE} hideHeader intro={<CheckoutIntro car={car} intent={intent} />} />
+              title={PREMIUM_TITLE} hideHeader intro={<CheckoutIntro car={car} intent={intent} />} after={<CheckoutIncludes intent={intent} />} />
           )}
         </CheckoutSheet>
       )}

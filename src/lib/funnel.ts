@@ -64,7 +64,7 @@ function device(): "mobile" | "tablet" | "desktop" {
 /** Coarse traffic source only: never the full referrer or URL. */
 export function sourceCategory(search: string, referrer: string): string {
   const utm = new URLSearchParams(search).get("utm_source")?.toLowerCase() ?? "";
-  if (utm === "v8qa") return "qa";
+  if (QA_SOURCES.has(utm)) return "qa";
   if (utm === "share") return "share";
   if (utm === "embed") return "embed";
   const s = `${utm} ${referrer.toLowerCase()}`;
@@ -88,6 +88,10 @@ export function track(step: FunnelStep, detail?: string, extra?: Partial<Utm>) {
   sent.add(step);
   ev(step, detail ? { detail } : undefined);
   listeners.forEach((cb) => { try { cb(step); } catch { /* ignore */ } });
+  post(step, detail, extra);
+}
+
+function post(step: FunnelStep, detail?: string, extra?: Partial<Utm>) {
   try {
     fetch(`${URL_BASE}/rest/v1/funnel_events`, {
       method: "POST",
@@ -96,6 +100,24 @@ export function track(step: FunnelStep, detail?: string, extra?: Partial<Utm>) {
       body: JSON.stringify({ session_id: SESSION, step, detail: detail ?? null, device: device(), ...(extra ?? {}) }),
     }).catch(() => { /* never block the user */ });
   } catch { /* ignore */ }
+}
+
+/** Our own test traffic: utm_source values the funnel views leave out (see migration 20261129120000). */
+export const QA_SOURCES = new Set(["v8qa", "qa_test"]);
+/** Our own accounts (Tony's tonky89 login). Their visits are marked as tests so the funnel views skip them. */
+export const INTERNAL_USER_IDS = new Set(["143decbf-1de0-445c-a610-e8375b2a771b"]);
+let internalMarked = false;
+/**
+ * Mark this page load as a test visit once an internal account is signed in: an extra "landed / qa" funnel row and a
+ * "qa_session" site event, which the funnel_daily and site_* views exclude. Sends no account id or email.
+ */
+export function markInternalSession(userId: string | null | undefined): boolean {
+  if (!userId || !INTERNAL_USER_IDS.has(userId) || internalMarked) return false;
+  internalMarked = true;
+  if (!URL_BASE || !KEY || isLocalHost()) return true;
+  ev("qa_session");
+  post("landed", "qa");
+  return true;
 }
 
 export function trackLanded() {

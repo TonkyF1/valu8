@@ -14,8 +14,8 @@ import { VALUE_SLUG_REGISTRY, type ValueSlugEntry } from "./valueSlugRegistry";
 export type ValueRef = Pick<ModelPrices, "slug" | "make" | "model">;
 
 export const VALUE_INDEX_PATH = "/value";
-export const VALUE_INDEX_TITLE = "How much is my car worth? UK prices by model | Valu8";
-export const VALUE_INDEX_DESCRIPTION = `Typical asking prices from UK adverts for the ${MODEL_PRICES.length} most-advertised used car models, by year. Then get a free valuation for your own car.`;
+export const VALUE_INDEX_TITLE = "How much is my car worth? Free valuation & UK prices | Valu8";
+export const VALUE_INDEX_DESCRIPTION = `Free car valuation by reg, plus typical UK asking prices by year for the ${MODEL_PRICES.length} most-advertised used car models. See what your car is worth to sell.`;
 export const VALUE_INDEX_H1 = "How much is my car worth? Typical UK asking prices by model";
 export const VALUE_INDEX_INTRO = "Typical asking prices from UK adverts for the most-advertised used cars, grouped by year. Pick your model for a quick guide, then value your own car for free.";
 

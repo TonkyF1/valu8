@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { claimGuestValuations } from "@/lib/guest";
 import { recordSignupSource } from "@/lib/attribution";
+import { markInternalSession } from "@/lib/funnel";
 
 interface AuthCtx {
   user: User | null;
@@ -33,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user?.id ?? null;
   useEffect(() => {
     if (!uid) return;
+    // Our own account's visits are marked as tests, so the funnel numbers only count real visitors.
+    markInternalSession(uid);
     void claimGuestValuations(uid);
     // Referral + UTM source for new accounts (works for email, magic link and Google sign-up).
     void recordSignupSource(uid, (fn, args) => (supabase as any).rpc(fn, args));
