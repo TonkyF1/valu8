@@ -13,6 +13,10 @@
 .t8-h1{margin:0;text-align:center;font-weight:500;font-size:30px;line-height:1.1;letter-spacing:-.035em;padding:0 20px}
 .t8-sub{margin:10px 0 0;text-align:center;font-size:15px;color:var(--t8-mute);letter-spacing:-.01em;padding:0 24px}
 .t8-readout{position:relative;z-index:2;text-align:center;width:100%;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+/* Car view: room for price, label and grade from the start, so the estimate arriving seconds later doesn't move the car (CLS). */
+.t8-hero:not(.t8-idle) .t8-readout{min-height:110px}
+/* Phones: the car view sits from the top rather than centring, so content added under the car later can't pull the price and car upward (CLS). */
+@media (max-width:899px){.t8-hero:not(.t8-idle) .t8-main{justify-content:flex-start}}
 .t8-price{font-family:'Sora',Inter,sans-serif;font-weight:200;font-size:clamp(38px,11vw,46px);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;display:inline-flex}
 /* Auto-fit price box: the price scales down (or a range wraps to two lines) so it never leaves the screen. */
 .t8-pricebox{padding:0 16px;display:flex;justify-content:center}
@@ -190,6 +194,7 @@
   .t8-h1{font-size:44px}
   .t8-price{font-size:64px}
   .t8-readout{min-height:96px}
+  .t8-hero:not(.t8-idle) .t8-readout{min-height:130px}
   .t8-viz{width:640px;height:420px}
   .t8-arc{width:600px;height:170px}
   .t8-car{width:640px}

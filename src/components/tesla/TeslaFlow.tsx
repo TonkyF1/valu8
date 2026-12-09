@@ -607,7 +607,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     <div className="t8" ref={topRef}>
       <div className="t8-bgglow" aria-hidden />
       {turnstileEnabled() && tsOn && <div style={{ position: "absolute", left: 0, bottom: 0, zIndex: 5 }}><Turnstile key={tsKey} onToken={onToken} action="analyse" /></div>}
-      <section className={`t8-hero${hasCar ? "" : " t8-idle"}`} aria-labelledby="t8-h">
+      {/* Keyed on hasCar: the start screen and the car view are separate elements, so swapping them (seconds after Enter, once the lookup returns) inserts new content instead of moving old content, which browsers count as layout shift (CLS). */}
+      <section key={hasCar ? "car" : "start"} className={`t8-hero${hasCar ? "" : " t8-idle"}`} aria-labelledby="t8-h">
         {hasCar && (
           <button type="button" className="t8-back" data-testid="flow-back" onClick={goBack} aria-label={refined ? "Back to the details" : "Back to the start"}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
