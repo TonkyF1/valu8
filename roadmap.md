@@ -24,3 +24,10 @@
 - [x] P0-1: /value/{model} is the only indexable model page; matched /car-values model pages redirect there; links updated; tests added.
 - [x] P0-2 + P0-3: add-only /value slug registry with no-price fallback pages; unknown /value and /car-values slugs treated as not found.
 - [x] P1-1 + P1-4: 'How much is my X worth?' titles/H1/answer line on /value pages (titles <=60, descriptions <=155) and one display-name helper.
+
+## Agent integrations
+- [x] Enable the managed OAuth authorization server.
+- [ ] Add OAuth-protected, owner-scoped valuation tools and generate the MCP manifest.
+- [ ] Add the consent page and preserve its return path through every sign-in method.
+- [ ] Add read-only browser tools with telemetry.
+- [ ] Run targeted and full tests, verify the consent flow, and commit the changes.

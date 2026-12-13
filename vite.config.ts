@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import type { Plugin } from "vite";
 import { componentTagger } from "lovable-tagger";
+import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 import { ALL_ROUTES } from "./src/data/allRoutes";
 import { buildSitemap } from "./scripts/sitemap";
 import { buildRouteHtml, homepageHtml, notFoundHtml } from "./scripts/routePages";
@@ -72,7 +73,7 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
-  plugins: [react(), brandingAssets(), routeMetadataHtml(), mode === "development" && componentTagger()].filter(Boolean),
+  plugins: [react(), mcpPlugin(), brandingAssets(), routeMetadataHtml(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

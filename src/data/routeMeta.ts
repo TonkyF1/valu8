@@ -39,6 +39,7 @@ export const STATIC_ROUTES: RouteMeta[] = [
   { path: "/disclaimers", title: "Disclaimers & Data Sources — Valu8", description: "What a Valu8 report is and is not: data sources, AI use and limitations.", priority: "0.3", inSitemap: true },
   { path: "/embed-info", title: "Free car valuation box for your website | Valu8", description: "Add a free \"What's my car worth?\" number plate box to your garage, blog or car club site. One line of code, no fee, no sign-up.", priority: "0.5", inSitemap: true },
   { path: "/auth", title: "Sign in — Valu8", description: "Sign in or create a free Valu8 account to save your car valuations.", noindex: true, inSitemap: false },
+  { path: "/.lovable/oauth/consent", title: "Connect an app — Valu8", description: "Review and approve a secure connection to your Valu8 account.", noindex: true, inSitemap: false },
   { path: "/reset-password", title: "Reset password — Valu8", description: "Set a new password for your Valu8 account using your password reset link.", noindex: true, inSitemap: false },
   { path: "/dashboard", title: "Dashboard — Valu8", description: "View and manage your saved Valu8 car valuations and reports.", noindex: true, inSitemap: false },
   { path: "/profile", title: "Profile — Valu8", description: "Manage your Valu8 profile, account details and sign-in settings.", noindex: true, inSitemap: false },

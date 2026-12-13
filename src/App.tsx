@@ -19,6 +19,7 @@ import { trackLanded } from "@/lib/funnel";
 trackLanded();
 const NewValuation = lazy(() => import("./pages/NewValuation"));
 const Auth = lazy(() => import("./pages/Auth"));
+const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const EmailAnswer = lazy(() => import("./pages/EmailAnswer"));
@@ -93,6 +94,7 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             {/* Unprotected: guests can get a full valuation without an account (capped per day server-side). */}

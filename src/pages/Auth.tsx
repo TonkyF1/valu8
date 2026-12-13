@@ -18,6 +18,7 @@ import { getRouteMeta } from "@/data/routeMeta";
 import { getReturnTo } from "@/lib/guest";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MARKETING_CONSENT_LABEL } from "@/components/MarketingConsent";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 const emailSchema = z.string().trim().email("Enter a valid email").max(255);
 const passwordSchema = z.string().min(8, "Min 8 characters").max(72);
@@ -53,8 +54,10 @@ export default function Auth() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
   const resetCaptcha = () => { setCaptchaToken(null); setCaptchaKey((k) => k + 1); };
-  // Pending reg lookup first, then wherever a guest asked to save from (e.g. their report), else the dashboard.
-  const postAuthPath = () => (hasPendingIntent() ? "/valuation/new" : getReturnTo() ?? "/dashboard");
+  const requestedNext = new URLSearchParams(window.location.search).get("next");
+  const nextPath = requestedNext === null ? null : oauthReturnPath(requestedNext);
+  // Connection approvals return to their original request. Otherwise keep the existing guest flow.
+  const postAuthPath = () => nextPath ?? (hasPendingIntent() ? "/valuation/new" : getReturnTo() ?? "/dashboard");
 
   if (!loading && user) return <Navigate to={postAuthPath()} replace />;
 
@@ -73,7 +76,7 @@ export default function Auth() {
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
           email, password,
-          options: { emailRedirectTo: `${window.location.origin}${postAuthPath()}`, captchaToken: captchaToken ?? undefined, data: { ...(getAttribution() ? { first_touch: getAttribution() } : {}), marketing_opt_in: marketingOptIn } },
+          options: { emailRedirectTo: new URL(postAuthPath(), window.location.origin).href, captchaToken: captchaToken ?? undefined, data: { ...(getAttribution() ? { first_touch: getAttribution() } : {}), marketing_opt_in: marketingOptIn } },
         });
         resetCaptcha();
         if (error) throw error;
@@ -97,7 +100,7 @@ export default function Auth() {
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: `${window.location.origin}/dashboard`, captchaToken: captchaToken ?? undefined },
+        options: { emailRedirectTo: new URL(postAuthPath(), window.location.origin).href, captchaToken: captchaToken ?? undefined },
       });
       resetCaptcha();
       if (error) throw error;
@@ -126,11 +129,12 @@ export default function Auth() {
     setBusy(true);
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        // A consent URL is public, so it can be the provider's same-origin return target directly.
+        redirect_uri: nextPath ? new URL(nextPath, window.location.origin).href : window.location.origin,
       });
       if (result.error) throw result.error;
       if (result.redirected) return;
-      navigate("/dashboard");
+      navigate(postAuthPath());
     } catch (err: any) {
       toast.error(err.message || "Couldn't sign in with Google");
       setBusy(false);

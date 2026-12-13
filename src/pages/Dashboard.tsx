@@ -25,6 +25,8 @@ import { needsSaleFeedbackPrompt } from "@/lib/saleFeedback";
 import { HandCoins } from "lucide-react";
 import { AdvertFollowupCard } from "@/components/AdvertFollowupCard";
 import { CalendarPlus, AlertTriangle, TrendingDown, Minus } from "lucide-react";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 
 
 type SortKey = "newest" | "oldest" | "highest" | "lowest";
@@ -42,6 +44,31 @@ interface Row {
   created_at: string;
   photo_urls: any;
   report: any;
+}
+
+const LIST_VALUATIONS_INPUT = { type: "object" as const, properties: {}, additionalProperties: false };
+const SEARCH_VALUATIONS_INPUT = {
+  type: "object" as const,
+  properties: { query: { type: "string", description: "Text to find in the car, year or registration." } },
+  required: ["query"],
+  additionalProperties: false,
+};
+const READ_UNTRUSTED = { readOnlyHint: true, untrustedContentHint: true };
+
+function filterValuations(rows: Row[], query: string): Row[] {
+  const q = query.trim().toLowerCase();
+  return rows.filter((r) => !q || `${r.year} ${r.make} ${r.model} ${r.registration || ""}`.toLowerCase().includes(q));
+}
+
+function sortValuations(rows: Row[], sort: SortKey): Row[] {
+  return [...rows].sort((a, b) => {
+    switch (sort) {
+      case "oldest": return +new Date(a.created_at) - +new Date(b.created_at);
+      case "highest": return (b.private_value || 0) - (a.private_value || 0);
+      case "lowest": return (a.private_value || 0) - (b.private_value || 0);
+      default: return +new Date(b.created_at) - +new Date(a.created_at);
+    }
+  });
 }
 
 export default function Dashboard() {
@@ -122,6 +149,44 @@ export default function Dashboard() {
     if (h < 18) return "Good afternoon";
     return "Good evening";
   })();
+
+  const visibleRows = sortValuations(filterValuations(rows, query), sort);
+  function changeQuery(value: string) {
+    if (typeof value !== "string") throw new Error("Search query must be text.");
+    setQuery(value);
+  }
+
+  useWebMCP({
+    name: "list_saved_valuations",
+    description: "List the valuations currently shown on the dashboard, respecting its search and sort controls.",
+    inputSchema: LIST_VALUATIONS_INPUT,
+    annotations: READ_UNTRUSTED,
+    execute: () => runWebMCPTool("list_saved_valuations", () => {
+      if (loading) return "Loading saved valuations.";
+      if (rows.length === 0) return "No saved valuations.";
+      if (visibleRows.length === 0) return "No valuations match the current search.";
+      const lines = visibleRows.slice(0, 50).map((r) => {
+        const car = `${r.year} ${r.make} ${r.model}`;
+        const price = r.report?.valuationUnavailable
+          ? "Specialist valuation recommended"
+          : `${headlinePrivateText(Math.round((r.private_value || 0) / 50) * 50, r.report)} private sale`;
+        return `${r.id}: ${car} · ${r.mileage.toLocaleString("en-GB")} miles · ${price}`;
+      });
+      if (visibleRows.length > 50) lines.push(`${visibleRows.length - 50} more valuations are shown on the page.`);
+      return lines.join("\n");
+    }),
+  });
+
+  useWebMCP({
+    name: "search_saved_valuations",
+    description: "Change the dashboard search to filter saved valuations by car, year or registration.",
+    inputSchema: SEARCH_VALUATIONS_INPUT,
+    execute: ({ query: nextQuery }: { query: string }) => runWebMCPTool("search_saved_valuations", () => {
+      const count = filterValuations(rows, nextQuery).length;
+      changeQuery(nextQuery);
+      return `Showing ${count} of ${rows.length} saved valuations.`;
+    }),
+  });
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -245,7 +310,7 @@ export default function Dashboard() {
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => changeQuery(e.target.value)}
                 placeholder="Search your saved valuations..."
                 className="pl-10 h-11 bg-card/60 border-border/70 rounded-xl"
               />
@@ -291,19 +356,7 @@ export default function Dashboard() {
             );
           }
 
-          const q = query.trim().toLowerCase();
-          let list = rows.filter(r =>
-            !q ||
-            `${r.year} ${r.make} ${r.model} ${r.registration || ""}`.toLowerCase().includes(q)
-          );
-          list = [...list].sort((a, b) => {
-            switch (sort) {
-              case "oldest": return +new Date(a.created_at) - +new Date(b.created_at);
-              case "highest": return (b.private_value || 0) - (a.private_value || 0);
-              case "lowest": return (a.private_value || 0) - (b.private_value || 0);
-              default: return +new Date(b.created_at) - +new Date(a.created_at);
-            }
-          });
+          const list = visibleRows;
 
           if (list.length === 0) {
             return (
