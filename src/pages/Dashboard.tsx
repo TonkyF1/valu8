@@ -182,8 +182,8 @@ export default function Dashboard() {
     description: "Change the dashboard search to filter saved valuations by car, year or registration.",
     inputSchema: SEARCH_VALUATIONS_INPUT,
     execute: ({ query: nextQuery }: { query: string }) => runWebMCPTool("search_saved_valuations", () => {
-      const count = filterValuations(rows, nextQuery).length;
       changeQuery(nextQuery);
+      const count = filterValuations(rows, nextQuery).length;
       return `Showing ${count} of ${rows.length} saved valuations.`;
     }),
   });
