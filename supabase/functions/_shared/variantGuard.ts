@@ -172,21 +172,53 @@ export function proseRatio(texts: (string | undefined | null)[], shownPrivate: n
 }
 
 // ---------- sanity verdict ----------
-export interface SanityIn { shown: number; aiPrivate?: number | null; disagreement?: number | null; proseRatio?: number | null; perfMismatch?: boolean }
-export interface SanityOut { verdict: "ok" | "lessCertain" | "unavailable"; reasons: string[] }
+export interface SanityIn {
+  shown: number; aiPrivate?: number | null; disagreement?: number | null; proseRatio?: number | null; perfMismatch?: boolean;
+  /** The two price engines (trained model incl. MOT effect, own comparable adverts). Pass oc only when it rests on real same-model adverts. */
+  engines?: { pm?: number | null; oc?: number | null } | null;
+  ageYears?: number | null;
+}
+export interface SanityOut {
+  verdict: "ok" | "lessCertain" | "unavailable"; reasons: string[];
+  /** Stable reason codes saved with the valuation (report.diagnostics) so a refusal can be diagnosed later. */
+  codes: string[];
+  /** Set when a refusal was turned into a price: the headline range must be widened to at least +-rangePad. */
+  rangePad?: number;
+}
+/** Both engines within e^0.5 (about 1.65x) of each other, and the shown price within e^0.4 of their midpoint. */
+export const ENGINES_AGREE = { PM_OC: 0.5, SHOWN: 0.4, CHEAP: 5000, OLD_YEARS: 12, OLD_MAX_PRICE: 10000, AI_BOUNDS: [0.2, 5] as const, LESS_CERTAIN_PAD: 0.3 } as const;
+
+/** True when pm and own-comps broadly agree with each other and with the shown price, on a cheap car (up to £5k) or an older one (12y+, up to £10k). */
+export function enginesAgree(s: Pick<SanityIn, "shown" | "engines" | "ageYears">): boolean {
+  const pm = Number(s.engines?.pm) || 0, oc = Number(s.engines?.oc) || 0;
+  if (!(pm > 0 && oc > 0 && s.shown > 0)) return false;
+  const cheapOrOlder = s.shown <= ENGINES_AGREE.CHEAP || ((s.ageYears ?? 0) >= ENGINES_AGREE.OLD_YEARS && s.shown <= ENGINES_AGREE.OLD_MAX_PRICE);
+  if (!cheapOrOlder) return false;
+  return Math.abs(Math.log(pm / oc)) <= ENGINES_AGREE.PM_OC && Math.abs(Math.log(s.shown / Math.sqrt(pm * oc))) <= ENGINES_AGREE.SHOWN;
+}
+
 export function sanityVerdict(s: SanityIn): SanityOut {
-  const reasons: string[] = [];
-  if (!(s.shown > 0)) return { verdict: "ok", reasons };
+  const reasons: string[] = [], codes: string[] = [];
+  if (!(s.shown > 0)) return { verdict: "ok", reasons, codes };
   const ai = s.aiPrivate && s.aiPrivate > 0 ? s.aiPrivate / s.shown : null;
   const pr = s.proseRatio ?? null;
-  if (s.perfMismatch) reasons.push("photos/description indicate a performance variant the comps did not cover");
-  if (ai != null && (ai > 2.5 || ai < 0.4)) reasons.push(`AI estimate ${ai.toFixed(2)}x the engine figure`);
-  if (pr != null && (pr > 2.5 || pr < 0.4)) reasons.push(`AI prose price ${pr.toFixed(2)}x the engine figure`);
-  if (reasons.length) return { verdict: "unavailable", reasons };
-  if ((s.disagreement ?? 0) > 0.5) reasons.push(`sources disagree (d=${s.disagreement})`);
-  if (ai != null && (ai > 1.8 || ai < 0.55)) reasons.push(`AI estimate ${ai.toFixed(2)}x the engine figure`);
-  if (pr != null && (pr > 2 || pr < 0.5)) reasons.push(`AI prose price ${pr.toFixed(2)}x the engine figure`);
-  return { verdict: reasons.length ? "lessCertain" : "ok", reasons };
+  if (s.perfMismatch) { reasons.push("photos/description indicate a performance variant the comps did not cover"); codes.push("perf_mismatch"); }
+  if (ai != null && (ai > 2.5 || ai < 0.4)) { reasons.push("AI estimate " + ai.toFixed(2) + "x the engine figure"); codes.push("ai_extreme"); }
+  if (pr != null && (pr > 2.5 || pr < 0.4)) { reasons.push("AI prose price " + pr.toFixed(2) + "x the engine figure"); codes.push("prose_extreme"); }
+  if (reasons.length) {
+    // The AI (or its wording) is the odd one out while both engines agree on a cheap/older car: price it from the engines
+    // with a wider less-certain range. A performance-variant mismatch, or an AI/prose figure beyond AI_BOUNDS, still refuses.
+    const [lo, hi] = ENGINES_AGREE.AI_BOUNDS;
+    const inBounds = (x: number | null) => x == null || (x >= lo && x <= hi);
+    if (!s.perfMismatch && inBounds(ai) && inBounds(pr) && enginesAgree(s)) {
+      return { verdict: "lessCertain", reasons: [...reasons, "price engines agree with each other, so priced from them with a wider range"], codes: [...codes, "engines_agree_override"], rangePad: ENGINES_AGREE.LESS_CERTAIN_PAD };
+    }
+    return { verdict: "unavailable", reasons, codes };
+  }
+  if ((s.disagreement ?? 0) > 0.5) { reasons.push("sources disagree (d=" + s.disagreement + ")"); codes.push("sources_disagree"); }
+  if (ai != null && (ai > 1.8 || ai < 0.55)) { reasons.push("AI estimate " + ai.toFixed(2) + "x the engine figure"); codes.push("ai_wide"); }
+  if (pr != null && (pr > 2 || pr < 0.5)) { reasons.push("AI prose price " + pr.toFixed(2) + "x the engine figure"); codes.push("prose_wide"); }
+  return { verdict: reasons.length ? "lessCertain" : "ok", reasons, codes };
 }
 
 export function aiTextVariant(make: string, model: string, texts: (string | undefined | null)[]): PerfVariant | null {

@@ -10,6 +10,7 @@ import { Turnstile, turnstileEnabled, turnstileHeaders } from "@/components/Turn
 import { getAttribution } from "@/lib/attribution";
 import { getUtm, track } from "@/lib/funnel";
 import { ev } from "@/lib/analytics";
+import { ValuationError, invokeFailKind, valuationErrorProps } from "@/lib/valuationError";
 import { inferPerformanceTrim, type TrimHint } from "@/lib/perfTrim";
 import { functionErrorBody, getGuestToken, photoToDataUrl, rememberGuestValuation } from "@/lib/guest";
 import { PHOTO_SLOTS, fillEmptySlots, type PhotoSlotKey } from "@/lib/cars";
@@ -93,6 +94,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   const [valuationId, setValuationId] = useState<string | null>(null);
   const [band, setBand] = useState<Band | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  /** Why the car couldn't be priced (the server's own reason, e.g. "no comparable adverts"), shown under the headline. */
+  const [unpricedNote, setUnpricedNote] = useState<string | null>(null);
   const [grade, setGrade] = useState<CarGrade | null>(null);
   // "What moved your price" for the free result: real engine adjustments only (see lib/priceMovers).
   const [movers, setMovers] = useState<PriceMover[]>([]);
@@ -238,20 +241,20 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
         return null;
       }
       if (!user && status === 401) { navigate(`/valuation/new?reg=${encodeURIComponent(l.registration)}&manual=1`); return null; }
-      throw new Error(eb?.error || "We couldn't value this car just now. Please try again.");
+      throw new ValuationError(eb?.error || "We couldn't value this car just now. Please try again.", eb?.code ?? (status ? "http_" + status : invokeFailKind(error)), status ?? 0);
     }
-    if ((data as any)?.error) throw new Error((data as any).error);
+    if ((data as any)?.error) throw new ValuationError((data as any).error, "response_error", 200);
     if (!user && (data as any)?.locked === true) {
       const id = (data as any)?.valuationId as string | undefined;
-      if (!id) throw new Error("We couldn't save your valuation. Please try again.");
+      if (!id) throw new ValuationError("We couldn't save your valuation. Please try again.", "no_valuation_id", 200);
       rememberGuestValuation(id);
-      return { id, report: null, locked: true as const, priceable: (data as any)?.priceable !== false };
+      return { id, report: null, locked: true as const, priceable: (data as any)?.priceable !== false, unpricedReason: typeof (data as any)?.unpricedReason === "string" ? String((data as any).unpricedReason) : null };
     }
     const report = (data as any)?.report;
-    if (!report) throw new Error("We couldn't value this car just now. Please try again.");
+    if (!report) throw new ValuationError("We couldn't value this car just now. Please try again.", "no_report", 200);
     if (!user) {
       const id = (data as any)?.valuationId as string | undefined;
-      if (!id) throw new Error("We couldn't save your valuation. Please try again.");
+      if (!id) throw new ValuationError("We couldn't save your valuation. Please try again.", "no_valuation_id", 200);
       rememberGuestValuation(id);
       return { id, report, locked: false as const, priceable: !!bandFor(report) };
     }
@@ -268,7 +271,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
       if (!uErr) return { id: existingId, report, locked: false as const, priceable: !!bandFor(report) };
     }
     const { data: ins, error: iErr } = await supabase.from("valuations").insert({ user_id: user.id, ...row, ...getUtm() }).select("id").single();
-    if (iErr) throw iErr;
+    if (iErr) throw new ValuationError(iErr.message || "We couldn't save your valuation. Please try again.", "save_failed", 0);
     return { id: ins.id as string, report, locked: false as const, priceable: !!bandFor(report) };
   }
 
@@ -284,7 +287,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     const cleaned = normaliseReg(raw ?? reg);
     if (!isPlausibleUkReg(cleaned)) { setErr("Enter a valid UK number plate, e.g. AB12 CDE."); return; }
     closeKeyboard();
-    setPremiumBusy(premium); setPremiumArmed(false); setLocked(false); setPayErr(null); setUnavailable(false);
+    setPremiumBusy(premium); setPremiumArmed(false); setLocked(false); setPayErr(null); setUnavailable(false); setUnpricedNote(null);
     setErr(null); setGuestLimit(null); setStage("looking"); setBand(null); setValuationId(null); setGrade(null); setMovers([]); setNeedMileage(false);
     if (turnstileEnabled()) setTsOn(true);
     const e0 = ++epoch.current;
@@ -338,13 +341,13 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
         setStage("estimate");
         return;
       }
-      if (res.locked) applyLocked(res.id, res.priceable);
+      if (res.locked) applyLocked(res.id, res.priceable, res.unpricedReason);
       else applyResult(res.id, res.report, true, l.lastMileage, l);
       setStage("estimate");
       // Premium path: no checkout yet. The car lands at the top of the page; the details step (one Pay button) is just below.
     } catch (e: any) {
       if (epoch.current !== e0) return;
-      ev("valuation_error", { stage: "first" });
+      ev("valuation_error", valuationErrorProps(e, "first"));
       setErr(e?.message || "We couldn't value this car just now. Please try again.");
       setStage("estimate");
     }
@@ -354,6 +357,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     setValuationId(id);
     const b = bandFor(report);
     setUnavailable(!b);
+    setUnpricedNote(b ? null : cleanReason(report?.valueReasoning));
     if (b) {
       setBand(b);
       setGrade(gradeFromReport(report, { mileage: miles, firstRegistered: car.firstRegistered, year: car.year }));
@@ -369,8 +373,9 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   }
 
   /** Price-locked valuation (guest past the free cap, Premium chosen): no price on screen until paid. */
-  function applyLocked(id: string, priceable: boolean) {
+  function applyLocked(id: string, priceable: boolean, reason?: string | null) {
     setValuationId(id); setLocked(true); setBand(null); setGrade(null); setMovers([]); setUnavailable(!priceable);
+    setUnpricedNote(priceable ? null : cleanReason(reason));
     track("valuation_completed");
     ev("valuation_result", { outcome: priceable ? "locked" : "unpriced" });
     posthog.capture?.("Valuation Report Generated", { valuation_id: id, guest: true, home_flow: true, price_locked: true, valuation_unavailable: !priceable });
@@ -425,7 +430,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
       }
       if (res.locked) {
         // Price stays hidden until paid: finish the ring, then hand straight over to the checkout.
-        applyLocked(res.id, res.priceable);
+        applyLocked(res.id, res.priceable, res.unpricedReason);
         lockedSig.current = detailSig();
         const wait = 0; // no padding: the ring completes as soon as the result is in
         setRefineDone(true);
@@ -453,6 +458,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
       if (!live()) return;
       const m = e2?.message || "We couldn't update the valuation. Please try again.";
       closeLoader(t0, () => { setStage("estimate"); if (premium) setPayErr(m); else setErr(m); });
+      ev("valuation_error", valuationErrorProps(e2, "refine"));
     }
   }
 
@@ -570,7 +576,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     setLookup(snap.lookup); setReg(snap.reg ?? ""); setVariant(snap.variant ?? ""); setMileage(snap.mileage ?? "");
     setGearbox(snap.gearbox ?? ""); setMods(snap.mods ?? ""); setNotes(snap.notes ?? "");
     setValuationId(snap.valuationId ?? null); setBand(snap.band ?? null); setGrade(snap.grade ?? null); setMovers(Array.isArray(snap.movers) ? snap.movers : []);
-    setUnavailable(!!snap.unavailable); setLocked(!!snap.locked); setPremiumBusy(!!snap.premiumBusy); setNeedMileage(!!snap.needMileage);
+    setUnavailable(!!snap.unavailable); setUnpricedNote(typeof snap.unpricedNote === "string" ? snap.unpricedNote : null); setLocked(!!snap.locked); setPremiumBusy(!!snap.premiumBusy); setNeedMileage(!!snap.needMileage);
     refinedOnce.current = !!(snap.refined && snap.valuationId && snap.band);
     const show: FlowView = target !== "details" && refinedOnce.current ? "result" : "details";
     setStage(show === "result" ? "refined" : "estimate");
@@ -580,8 +586,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
 
   useEffect(() => {
     if (!lookup || view === "entry") return;
-    saveFlowSnapshot({ reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, grade, movers, unavailable, locked, premiumBusy, needMileage, refined: refinedOnce.current });
-  }, [view, reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, grade, movers, unavailable, locked, premiumBusy, needMileage]);
+    saveFlowSnapshot({ reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, grade, movers, unavailable, unpricedNote, locked, premiumBusy, needMileage, refined: refinedOnce.current });
+  }, [view, reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, grade, movers, unavailable, unpricedNote, locked, premiumBusy, needMileage]);
 
   // The Valu8 logo and "Value a car" on the homepage: back to the start of the flow.
   const resetRef = useRef(reset);
@@ -641,6 +647,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
                 <h1 id="t8-h" className="sr-only">Your car</h1>
                 <div className="t8-price" style={{ opacity: 0.35 }} aria-hidden>{stage === "estimating" ? "£–" : unavailable ? "" : "£–"}</div>
                 <div className="t8-meta">{stage === "estimating" ? "Working out your estimate" : unavailable ? "We couldn't price this one" : locked || (guestLimit && premiumBusy && limitKind === "free") ? "Unlocks with your Premium Report" : needMileage ? "Add your mileage below" : "Private sale"}</div>
+                {unavailable && unpricedNote && stage !== "estimating" && <p className="t8-unpriced" data-testid="unpriced-reason">{unpricedNote}</p>}
                 {unavailable && !variant && trimHint && trimHint.options.length > 0 && stage === "estimate" && (
                   <div className="t8-pick" data-testid="pick-variant" role="group" aria-label="Which version is it?">
                     <span>{trimHint.options.length === 1 ? `Is it the ${trimHint.options[0]}?` : "Which is it?"}</span>
@@ -913,6 +920,11 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   );
 }
 
+/** The server's reason for an unpriced car, trimmed for the headline. Only plain sentences; anything odd is dropped. */
+function cleanReason(r: unknown): string | null {
+  const t = typeof r === "string" ? r.replace(/\s+/g, " ").trim() : "";
+  return t && t.length <= 400 && !/[<>]/.test(t) ? t : null;
+}
 const UNPRICEABLE = "We couldn't price this car, so there's nothing to pay for. Check the details or try another plate.";
 
 /** Daily guest limit. On the premium path (free valuations used up, paid report still open) it is a soft note, not a blocker. */

@@ -91,7 +91,8 @@ describe("analyse-vehicle guest cap and the premium path", () => {
   it("a locked valuation is saved with priceLocked and returned without figures", () => {
     const src = read("supabase/functions/analyse-vehicle/index.ts");
     expect(src).toMatch(/\.\.\.\(priceLocked \? \{ priceLocked: true \} : \{\}\)/);
-    expect(src).toContain("if (priceLocked) return json({ valuationId: guestValuationId, locked: true, priceable: !report.valuationUnavailable });");
+    // Figures stay out of the response; an unpriced car also gets its plain-words reason (no numbers) for the headline.
+    expect(src).toContain("if (priceLocked) return json({ valuationId: guestValuationId, locked: true, priceable: !report.valuationUnavailable, ...(report.valuationUnavailable && report.valueReasoning ? { unpricedReason: String(report.valueReasoning).slice(0, 400) } : {}) });");
     // Refining a locked row keeps it locked.
     expect(src).toContain("priceLocked = (row as any)?.report?.priceLocked === true;");
   });
