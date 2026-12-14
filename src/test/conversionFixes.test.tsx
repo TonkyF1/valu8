@@ -38,7 +38,7 @@ describe("conv-1 phone unlock under the price", () => {
     expect(box.textContent).not.toMatch(/£[1-9]\d{0,2},\d{3}/);
   });
   it("is wired under the price on the homepage result and the report", () => {
-    expect(read("src/components/tesla/TeslaFlow.tsx")).toMatch(/<PriceUnlock intent=\{intent\} where="home"/);
+    expect(read("src/components/tesla/TeslaFlow.tsx")).toMatch(/<PremiumPreview intent=\{intent\}/);
     expect(read("src/pages/Report.tsx")).toMatch(/<PriceUnlock intent=\{reportIntent\} where="report"/);
     expect(read("src/components/ReportCheckout.tsx")).toContain("window.addEventListener(OPEN_CHECKOUT_EVENT, openSheet)");
     expect(read("src/styles/tesla.css")).toMatch(/@media \(max-width:767px\)\{\s*\.v8-pu\{display:block/);

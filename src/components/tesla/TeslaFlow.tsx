@@ -20,7 +20,8 @@ const loadCheckout = () => import("@/components/ReportCheckout");
 const ElementsCheckout = lazy(() => loadCheckout().then((m) => ({ default: m.ElementsCheckout })));
 import { CheckoutSheet } from "./CheckoutSheet";
 import { EmailValuationBox } from "@/components/EmailValuationBox";
-import { CheckoutIncludes, CheckoutIntro, PriceUnlock } from "./CheckoutParts";
+import { CheckoutIncludes, CheckoutIntro, EvidenceChips, PremiumPreview, StickyUnlockBar } from "./CheckoutParts";
+import { evidenceFromReport, type ResultEvidence } from "@/lib/resultEvidence";
 import { closeKeyboard, scrollPageTop } from "@/lib/scrollTop";
 import { priceMovers, type PriceMover } from "@/lib/priceMovers";
 import { PriceMovers } from "@/components/report/PriceMovers";
@@ -94,6 +95,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   const [band, setBand] = useState<Band | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [grade, setGrade] = useState<CarGrade | null>(null);
+  const [evidence, setEvidence] = useState<ResultEvidence | null>(null);
   // "What moved your price" for the free result: real engine adjustments only (see lib/priceMovers).
   const [movers, setMovers] = useState<PriceMover[]>([]);
   const [refineDone, setRefineDone] = useState(false);
@@ -285,7 +287,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     if (!isPlausibleUkReg(cleaned)) { setErr("Enter a valid UK number plate, e.g. AB12 CDE."); return; }
     closeKeyboard();
     setPremiumBusy(premium); setPremiumArmed(false); setLocked(false); setPayErr(null); setUnavailable(false);
-    setErr(null); setGuestLimit(null); setStage("looking"); setBand(null); setValuationId(null); setGrade(null); setMovers([]); setNeedMileage(false);
+    setErr(null); setGuestLimit(null); setStage("looking"); setEvidence(null); setBand(null); setValuationId(null); setGrade(null); setMovers([]); setNeedMileage(false);
     if (turnstileEnabled()) setTsOn(true);
     const e0 = ++epoch.current;
     let l: Lookup;
@@ -356,12 +358,13 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     setUnavailable(!b);
     if (b) {
       setBand(b);
+      setEvidence(evidenceFromReport(report));
       setGrade(gradeFromReport(report, { mileage: miles, firstRegistered: car.firstRegistered, year: car.year }));
       const v = variantRef.current.trim();
       setMovers(priceMovers({ ...report, vehicle: { ...(report?.vehicle ?? {}), firstRegistered: report?.vehicle?.firstRegistered ?? car.firstRegistered } },
         { year: car.year ?? 0, mileage: Number(miles) || 0, model: v ? `${car.model} · ${v}` : car.model, motExpiry: car.motExpiry ?? null,
           hasPhotos: Array.isArray(report?.photoInsights) && report.photoInsights.length > 0, modelName: titleCase(car.model) }));
-    } else { setGrade(null); setMovers([]); }
+    } else { setGrade(null); setMovers([]); setEvidence(null); }
     track("result_seen");
     track("valuation_completed");
     ev("valuation_result", { outcome: b ? "priced" : "unpriced", refined: !first });
@@ -479,7 +482,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   }
 
   function reset() {
-    setStage("idle"); setLookup(null); setBand(null); setValuationId(null); setGrade(null); setMovers([]); setErr(null); setGuestLimit(null);
+    setStage("idle"); setLookup(null); setEvidence(null); setBand(null); setValuationId(null); setGrade(null); setMovers([]); setErr(null); setGuestLimit(null);
     setPhotos([]); setMods(""); setNotes(""); setReg(""); setCheckoutOpen(false); setPremiumBusy(false); setGearbox(""); setGearboxGuessed(false);
     setPremiumArmed(false); setLocked(false); setPayErr(null); setLimitKind("free"); setUnavailable(false);
     epoch.current++; refinedOnce.current = false; sheetCloseRef.current = null; saveFlowSnapshot(null);
@@ -569,7 +572,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     if (!snap?.lookup) { navigate(here(), { replace: true, state: { ...(locRef.current.state as object | null ?? {}), v8: "entry" } }); return; }
     setLookup(snap.lookup); setReg(snap.reg ?? ""); setVariant(snap.variant ?? ""); setMileage(snap.mileage ?? "");
     setGearbox(snap.gearbox ?? ""); setMods(snap.mods ?? ""); setNotes(snap.notes ?? "");
-    setValuationId(snap.valuationId ?? null); setBand(snap.band ?? null); setGrade(snap.grade ?? null); setMovers(Array.isArray(snap.movers) ? snap.movers : []);
+    setValuationId(snap.valuationId ?? null); setBand(snap.band ?? null); setEvidence(snap.evidence ?? null); setGrade(snap.grade ?? null); setMovers(Array.isArray(snap.movers) ? snap.movers : []);
     setUnavailable(!!snap.unavailable); setLocked(!!snap.locked); setPremiumBusy(!!snap.premiumBusy); setNeedMileage(!!snap.needMileage);
     refinedOnce.current = !!(snap.refined && snap.valuationId && snap.band);
     const show: FlowView = target !== "details" && refinedOnce.current ? "result" : "details";
@@ -580,8 +583,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
 
   useEffect(() => {
     if (!lookup || view === "entry") return;
-    saveFlowSnapshot({ reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, grade, movers, unavailable, locked, premiumBusy, needMileage, refined: refinedOnce.current });
-  }, [view, reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, grade, movers, unavailable, locked, premiumBusy, needMileage]);
+    saveFlowSnapshot({ reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, evidence, grade, movers, unavailable, locked, premiumBusy, needMileage, refined: refinedOnce.current });
+  }, [view, reg, lookup, variant, mileage, gearbox, mods, notes, valuationId, band, evidence, grade, movers, unavailable, locked, premiumBusy, needMileage]);
 
   // The Valu8 logo and "Value a car" on the homepage: back to the start of the flow.
   const resetRef = useRef(reset);
@@ -629,11 +632,12 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
                 </FitPrice>
                 <div className="t8-meta">{refined ? "Updated with your details" : "Private sale"}</div>
                 {grade && (
-                  <div className="t8-grade" style={{ color: grade.color, borderColor: `${grade.color}59`, background: `${grade.color}14` }} aria-label={`Car grade: ${grade.label}`}>{grade.label}</div>
+                  <div className="t8-grade" style={{ color: grade.color, borderColor: `${grade.color}59`, background: `${grade.color}14` }} aria-label={`Car grade: ${grade.label}`}>Condition · {grade.label}</div>
                 )}
-                {/* Phones: the £2.99 unlock straight under the price, on the first screen (the full card stays further down). */}
+                <EvidenceChips evidence={evidence} onRefine={refined ? goBack : undefined} />
+                {/* Phones: what the £2.99 Premium Report holds, straight under the price, on the first screen (the full card stays further down). */}
                 {refined && valuationId && (
-                  <PriceUnlock intent={intent} where="home" onUnlock={() => { track("offer_click", "price_unlock"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }} />
+                  <PremiumPreview intent={intent} adverts={evidence?.adverts} onUnlock={() => { track("offer_click", "price_unlock"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }} />
                 )}
               </>
             ) : (
@@ -890,6 +894,10 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             { title: "Pricing", sub: "Updating with the details" },
           ]}
         />
+      )}
+
+      {refined && valuationId && band && !checkoutOpen && (
+        <StickyUnlockBar priceText={bandText(band)} onUnlock={() => { track("offer_click", "sticky_unlock"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }} />
       )}
 
       {checkoutOpen && valuationId && (
