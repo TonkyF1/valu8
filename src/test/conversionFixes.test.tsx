@@ -18,9 +18,9 @@ describe("conv-1 SEO", () => {
     expect(VALUE_INDEX_TITLE.length).toBeLessThanOrEqual(60);
     expect(VALUE_INDEX_DESCRIPTION).toMatch(/^Free car valuation by reg, plus typical UK asking prices by year for the \d+ most-advertised used car models\. See what your car is worth to sell\.$/);
     expect(VALUE_INDEX_DESCRIPTION.length).toBeLessThanOrEqual(155);
-    const home = "Free car valuation by reg, no sign-up: a UK private-sale price, official MOT history and similar adverts. Buying? Check if any advert's price is fair.";
+    const home = "Free car valuation online by reg, no email or sign-up needed: a UK private-sale price, official MOT history and similar adverts. Buying? Check an advert.";
     expect(routeMeta("/").description).toBe(home);
-    expect(routeMeta("/").title).toBe("Free Car Valuation Online by Reg | Value My Car UK | Valu8");
+    expect(routeMeta("/").title).toBe("Free Car Valuation, No Email | Value My Car UK | Valu8");
     expect(read("index.html").split(home).length - 1).toBe(3);
   });
 });

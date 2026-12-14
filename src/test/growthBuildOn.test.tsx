@@ -26,7 +26,7 @@ describe("build on what's working: /value copy", () => {
       const d = valueMeta(m).description;
       expect(d.length, m.slug).toBeLessThanOrEqual(155);
       expect(d, m.slug).toContain(`How much is your ${valueName(m)} worth?`);
-      expect(d, m.slug).toMatch(/free instant (\w+ )*valuation by reg/i);
+      expect(d, m.slug).toMatch(/free instant (\w+ )*valuation by reg|free, no email needed/i);
       expect(d, m.slug).not.toContain("—");
     }
   });

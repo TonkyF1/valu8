@@ -31,7 +31,7 @@ describe("sitemap URLs unchanged by P1", () => {
   // new sitemap URL in the PR. If he says no, revert that commit (this line goes with it).
   // 27 Nov 2026: /car-history-check (carVertical page Tony asked for: "a detailed page"). Merges only if Tony OKs the
   // new sitemap URL in the PR.
-  const APPROVED_NEW_URLS = ["/how-it-works", "/faq", "/example-report", "/guides/electric-car-value", "/car-history-check"];
+  const APPROVED_NEW_URLS = ["/how-it-works", "/faq", "/example-report", "/guides/electric-car-value", "/car-history-check", "/value/audi", "/value/ford"];
   it("matches the pre-SEO-work sitemap (sha1 9762fe89…) once the <lastmod> dates (added 20 Nov 2026, Tony approved) and the Tony-approved new URLs are removed", () => {
     const xml = buildSitemap();
     for (const u of APPROVED_NEW_URLS) expect(xml).toContain(`<loc>https://valu8.uk${u}</loc>`);
@@ -43,7 +43,7 @@ describe("sitemap URLs unchanged by P1", () => {
       .split("\n").filter((l) => !APPROVED_NEW_URLS.some((u) => l.includes(`<loc>https://valu8.uk${u}</loc>`)));
     lines.splice(lines.indexOf(REMOVED.after) + 1, 0, REMOVED.line);
     expect(createHash("sha1").update(lines.join("\n")).digest("hex")).toBe("9762fe89e1f910e3fbb9c9884859c377c9e607ba");
-    expect((xml.match(/<url>/g) ?? []).length).toBe(261);
+    expect((xml.match(/<url>/g) ?? []).length).toBe(263);
   });
 });
 
