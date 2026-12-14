@@ -49,6 +49,7 @@
 
 .t8-vehicle{margin-top:6px;text-align:center;z-index:2;padding:0 20px}
 .t8-name{font-size:17px;font-weight:500;letter-spacing:-.02em}
+.t8-unpriced{max-width:440px;margin:14px auto 0;padding:0 24px;text-align:center;font-size:13px;line-height:1.55;color:var(--t8-mute);text-wrap:balance}
 .t8-facts{margin-top:6px;font-size:13px;color:var(--t8-mute)}
 .t8-platewrap{width:260px;margin:14px auto 0}
 .t8-platewrap .reg-plate{height:58px}

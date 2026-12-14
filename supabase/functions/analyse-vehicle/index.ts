@@ -32,6 +32,9 @@ import { ccPlausibility } from "../_shared/ccPlausibility.ts";
 import { canonicalVariantName, variantLikePatterns, tieredVariantReference, rareEvidence, rareAiPrompt, parseRareAi, rareAiFigures, rareNote, sameGeneration, type RareAiEstimate, type RareText } from "../_shared/rareVariant.ts";
 import { assessImport, importNote } from "../_shared/importCheck.ts";
 import { confidenceSetting, confidenceTesters, confidenceModeFor, askAiConfidence, guardConfidence, confidenceFields, nearestSummary, type ConfEvidence, type AiConfidence } from "../_shared/aiConfidence.ts";
+import { discardOdometerOutliers } from "../_shared/motOdometer.ts";
+import { unpricedReason } from "../_shared/unpricedReason.ts";
+import { lessCertainPriceRange } from "../_shared/cheapRange.ts";
 import { resolveVariant, perfCompReference, variantToken, reconcileProsePrices, stripPriceSentences, proseRatio, sanityVerdict, aiTextVariant, optionRegex, MIN_VARIANT_COMPS, type ShownPrices, type PerfCompRow } from "../_shared/variantGuard.ts";
 import { compAdjustedAnchor, privateFromRetail, tradeFrom, calibrateAiPrivate, privateRange, highMileagePenalty, sumPhotoImpacts, dedupeReportText, finalisePricing, reconcileMileage, mileageNoteText, marketConfidenceTier, filterCompsBySpec, dealerToPrivate, motPenaltyItems, retailFromPrivate, declaredStatusItems, applyCheapCarRules, aiPathAdjustments, type LedgerItem } from "../_shared/pricing.ts";
 import { validatePhotoInsights, fixableUpside } from "../_shared/photo-insights.ts";
@@ -407,6 +410,8 @@ type MotEntryOut = {
   advisories?: string[];
   failures?: string[];
   source?: "dvsa" | "simulated";
+  /** Set when the odometer reading was a typo/outlier and has been blanked (mileage 0). */
+  odometerDiscarded?: boolean;
 };
 
 let cachedDvsaToken: { token: string; expiresAt: number } | null = null;
@@ -932,9 +937,15 @@ Deno.serve(async (req) => {
     const mc = perfComps.mc;
     const perfFallback = !!perf && perfComps.match === "fallback";
     const debugInfo: Record<string, unknown> = {};
+    // Reason codes saved with the valuation (report.diagnostics) so a refusal or odd price can be diagnosed later.
+    const guardCodes: string[] = [];
 
-    // Extract MOT signals — ONLY use the latest test for pricing / watchPoints
-    const motEntries: MotEntryOut[] = [...(dvsa.entries ?? [])];
+    // Extract MOT signals — ONLY use the latest test for pricing / watchPoints.
+    // Isolated odometer typos in the DVSA history (HK53HRE: 646,622 for 64,662) are blanked first, so they can't become
+    // the "MOT mileage" the car is priced on or trip the clocking check.
+    const odo = discardOdometerOutliers<MotEntryOut>([...(dvsa.entries ?? [])]);
+    if (odo.discarded.length) { guardCodes.push("mot_odometer_outlier_discarded"); debugInfo.motOdometerDiscarded = odo.discarded; }
+    const motEntries: MotEntryOut[] = odo.entries;
     const latestTest = motEntries[0];
     const latestAdvisories = latestTest?.advisories ?? [];
 
@@ -1298,7 +1309,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
     );
 
     if (ultraRare && (!mc || badMarketData || mc.count < 50)) {
-      valuationUnavailable = true;
+      valuationUnavailable = true; guardCodes.push("ultra_rare_thin_market");
       values = { dealerTradeIn: 0, privateSale: 0, dealerRetail: 0 };
       rangeLow = 0;
       rangeHigh = 0;
@@ -1483,7 +1494,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
       dataSource = "marketcheck";
 
     } else if (badMarketData) {
-      valuationUnavailable = true;
+      valuationUnavailable = true; guardCodes.push("market_data_unreliable");
       values = { dealerTradeIn: 0, privateSale: 0, dealerRetail: 0 };
       rangeLow = 0;
       rangeHigh = 0;
@@ -1543,7 +1554,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
         });
       }
       if (ultraRare) {
-        valuationUnavailable = true;
+        valuationUnavailable = true; guardCodes.push("ultra_rare_no_evidence");
         values = { dealerTradeIn: 0, privateSale: 0, dealerRetail: 0 };
         rangeLow = 0;
         rangeHigh = 0;
@@ -1705,9 +1716,10 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
     let guardNote: string | null = null;
     let sanityOut: { verdict: "ok" | "lessCertain" | "unavailable"; reasons: string[] } | null = null;
     let ccImplausible = false;
+    let lessCertainHeadline = false; // sanityVerdict turned a refusal into a price: headline range uses the wider less-certain band
     let rareVariantInfo: { tier: string; n: number; name: string } | null = null;
-    const markUnavailable = (why: string) => {
-      valuationUnavailable = true;
+    const markUnavailable = (why: string, code: string) => {
+      valuationUnavailable = true; guardCodes.push(code);
       values = { dealerTradeIn: 0, privateSale: 0, dealerRetail: 0 };
       rangeLow = 0; rangeHigh = 0;
       confidence = "Low";
@@ -1796,28 +1808,41 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
                 }
               } else {
                 const an = /^[aeiou]/i.test(name) ? "an" : "a";
-                markUnavailable(`We can’t value this one accurately yet — it looks like ${an} ${name}, a performance/rare variant, and we only have ${ref.n} comparable ${name} advert${ref.n === 1 ? "" : "s"}. Pricing it against standard models would badly undervalue it, so we'd rather not show a number. A marque specialist will give you a proper figure.`);
+                markUnavailable(`We can’t value this one accurately yet — it looks like ${an} ${name}, a performance/rare variant, and we only have ${ref.n} comparable ${name} advert${ref.n === 1 ? "" : "s"}. Pricing it against standard models would badly undervalue it, so we'd rather not show a number. A marque specialist will give you a proper figure.`, "rare_variant_thin_comps");
               }
             }
           }
         } else if (variantRes.ambiguousPerf && variantRes.hint) {
-          markUnavailable(`This car's ${variantRes.hint.options.length > 1 ? "engine size matches performance versions (" + variantRes.hint.options.join(" or ") + ")" : "engine size matches the " + variantRes.hint.options[0]}, which are worth far more than a standard ${body.model}. Please confirm the exact model on the details step so we can compare like-for-like.`);
+          markUnavailable(`This car's ${variantRes.hint.options.length > 1 ? "engine size matches performance versions (" + variantRes.hint.options.join(" or ") + ")" : "engine size matches the " + variantRes.hint.options[0]}, which are worth far more than a standard ${body.model}. Please confirm the exact model on the details step so we can compare like-for-like.`, "ambiguous_performance_trim");
         }
       }
       if (!valuationUnavailable && values.privateSale > 0) {
         const pr = proseRatio([ai.sellerTip, ai.headline, ai.marketContext, ai.honestAnalysis, ai.valueReasoning], values.privateSale);
+        // The two engines, so a refusal caused only by the AI's view can be turned into a wider, less certain price
+        // when the engines themselves agree (NJ12WGM). pm already carries the MOT effect; own-comps counts only when
+        // it rests on real same-model/family adverts.
+        const ocOk = !!ownForCap && !ownForCap.unavailable && (ownForCap.level === "model" || ownForCap.level === "family") && (ownForCap.nComps ?? 0) >= 5;
+        const motF = preAi?.motAdj?.factor ?? 1;
+        const engines = { pm: preAi ? (preAi.pmWithMot ?? preAi.pm.private.price) : null, oc: ocOk ? ownForCap!.privatePrice * motF : null };
         const sv = sanityVerdict({ shown: values.privateSale, aiPrivate: Number(ai.privateSaleValue) || null,
-          disagreement: Number((ensembleShadow as any)?.disagreement) || null, proseRatio: pr });
-        debugInfo.sanity = { ...sv, proseRatio: pr };
+          disagreement: Number((ensembleShadow as any)?.disagreement) || null, proseRatio: pr, engines, ageYears: CURRENT_YEAR - Number(body.year) });
+        debugInfo.sanity = { ...sv, proseRatio: pr, engines };
         sanityOut = sv as any;
+        for (const c of sv.codes) guardCodes.push("sanity_" + c);
         if (sv.verdict === "unavailable" && !rareVariantInfo) {
-          markUnavailable("We can’t value this one accurately yet — our data sources disagree too much on this car (it may be a rare or performance version). We'd rather not show a number that could mislead you; a specialist will give you a proper figure.");
+          const why = unpricedReason({ nLive: Number(mc?.count) || 0, nOwn: ownForCap && !ownForCap.unavailable ? Number(ownForCap.nComps) || 0 : 0 });
+          guardCodes.push(why.code);
+          markUnavailable(why.message, "sanity_unavailable");
         } else if (sv.verdict === "lessCertain" || (sv.verdict === "unavailable" && rareVariantInfo)) {
           confidence = "Very Low";
-          rangeLow = roundToGrain(Math.min(rangeLow, values.privateSale * 0.85));
-          rangeHigh = roundToGrain(Math.max(rangeHigh, values.privateSale * 1.15));
+          const pad = sv.rangePad ?? 0.15;
+          rangeLow = roundToGrain(Math.min(rangeLow, values.privateSale * (1 - pad)));
+          rangeHigh = roundToGrain(Math.max(rangeHigh, values.privateSale * (1 + pad)));
+          if (sv.rangePad) lessCertainHeadline = true;
           if (!rareVariantInfo) {
-            guardNote = "Our data sources disagree on this car, so treat this figure as a rough guide and check similar adverts before you list.";
+            guardNote = sv.rangePad
+              ? "Our price models agree on this car but our AI check saw it differently, so we've priced it from the models and widened the range. Treat it as a rough guide and check similar adverts before you list."
+              : "Our data sources disagree on this car, so treat this figure as a rough guide and check similar adverts before you list.";
             confidenceReason = guardNote;
           }
         }
@@ -2036,7 +2061,8 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
       values,
       valueRange: valuationUnavailable ? undefined : { privateSaleLow: rangeLow, privateSaleHigh: rangeHigh },
       // Below £5,000 (our estimate) the headline is a measured ~70% range; values.privateSale stays the midpoint (see _shared/cheapRange.ts).
-      priceRange: valuationUnavailable ? undefined : (cheapPriceRange(values.privateSale, Number(body.year) > 1900 ? new Date().getFullYear() - Number(body.year) : undefined) ?? undefined),
+      priceRange: valuationUnavailable ? undefined : ((lessCertainHeadline ? lessCertainPriceRange(values.privateSale, Number(body.year) > 1900 ? new Date().getFullYear() - Number(body.year) : undefined) : null)
+        ?? cheapPriceRange(values.privateSale, Number(body.year) > 1900 ? new Date().getFullYear() - Number(body.year) : undefined) ?? undefined),
       askRange: askRangeOut,
       valueReasoning: sanitizeNarrativeYears(valuationUnavailable || engineShown ? pricingReasoning : ai.valueReasoning, body.year, CURRENT_YEAR, allowedNarrativeYears),
       marketConfidence: confOut.marketConfidence,
@@ -2138,6 +2164,18 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
       motNotice,
       generatedAt: new Date().toISOString(),
       engineVersion: "v2.2-ledger",
+      // Why the valuation came out as it did (reason codes, sanity verdict, evidence counts, MOT odometer clean-up). Not shown to users.
+      diagnostics: {
+        v: 1,
+        outcome: valuationUnavailable ? "unpriced" : lessCertainHeadline || sanityOut?.verdict === "lessCertain" ? "less_certain" : "priced",
+        codes: Array.from(new Set(guardCodes)),
+        sanity: sanityOut ? { verdict: sanityOut.verdict, codes: (sanityOut as any).codes ?? [], reasons: sanityOut.reasons } : null,
+        disagreement: Number((ensembleShadow as any)?.disagreement) || null,
+        adverts: { live: Number(mc?.count) || 0, own: ownForCap && !ownForCap.unavailable ? Number(ownForCap.nComps) || 0 : 0, ownLevel: ownForCap?.level ?? null },
+        aiPrivateRaw: Number(ai.privateSaleValue) || null,
+        shownPrivate: valuationUnavailable ? null : values.privateSale,
+        pricedMiles, motOdometerDiscarded: odo.discarded,
+      },
       ...(ownCompsShadow ? { ownCompsShadow } : {}),
       pmShadow,
       priceFactors: priceFactors ?? undefined,
@@ -2223,7 +2261,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
         return json({ error: "We couldn't save your report. Please try again." }, 500);
       }
       // Locked: no figures in the response. The client only learns whether the car could be priced.
-      if (priceLocked) return json({ valuationId: guestValuationId, locked: true, priceable: !report.valuationUnavailable });
+      if (priceLocked) return json({ valuationId: guestValuationId, locked: true, priceable: !report.valuationUnavailable, ...(report.valuationUnavailable && report.valueReasoning ? { unpricedReason: String(report.valueReasoning).slice(0, 400) } : {}) });
       return json({ report: cleanReport, valuationId: guestValuationId });
     }
 
@@ -2241,7 +2279,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
     });
   } catch (e) {
     console.error("analyse-vehicle error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error", code: "analyse_exception" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

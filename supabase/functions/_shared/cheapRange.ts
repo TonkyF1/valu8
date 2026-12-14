@@ -32,6 +32,12 @@ export const OLD_RANGE = {
   ],
 } as const;
 
+// Less-certain range (rule "less-certain-1"): used when the engines broadly agree on a cheap or older car but the AI's view
+// sits far from them, so sanityVerdict used to refuse the car. We show the engines' price with the headline range widened
+// to x0.55..x1.90 of it (and never narrower than the normal cheap/old band), instead of "We couldn't price this one". The
+// shape follows the cheap-car band (asking prices skew high) but is clearly wider: for a £900 car £450-£1,750 vs £600-£1,350.
+export const LESS_CERTAIN = { RULE: "less-certain-1", LO: 0.55, HI: 1.90 } as const;
+
 export interface PriceRange { low: number; high: number; mid: number; rule: string }
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null);
@@ -56,13 +62,24 @@ export function cheapPriceRange(estimate: unknown, ageYears?: unknown): PriceRan
   return { low, high, mid: Math.round(p), rule: CHEAP_RANGE.RULE };
 }
 
+/** Headline range for a less-certain price: the normal cheap/old band, widened to x0.55..x1.90 of the figure at least. */
+export function lessCertainPriceRange(estimate: unknown, ageYears?: unknown): PriceRange | null {
+  const p = num(estimate);
+  if (p == null) return null;
+  const base = cheapPriceRange(p, ageYears);
+  const grain = p < 2000 ? 50 : p < 5000 ? 100 : 250;
+  const low = Math.max(grain, Math.floor((p * LESS_CERTAIN.LO) / grain) * grain);
+  const high = Math.max(low + grain, Math.ceil((p * LESS_CERTAIN.HI) / grain) * grain);
+  return { low: Math.min(low, base?.low ?? low), high: Math.max(high, base?.high ?? high), mid: Math.round(p), rule: LESS_CERTAIN.RULE };
+}
+
 /** Range to show for a stored report: the saved report.priceRange when present and consistent with the shown private
  *  figure, else computed from that figure (older reports). null = show the single figure. */
 export function reportPriceRange(report: any, privateSale?: number | null): PriceRange | null {
   const p = num(privateSale ?? report?.values?.privateSale);
   if (p == null || report?.valuationUnavailable) return null;
   const s = report?.priceRange;
-  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE)) {
+  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE || s.rule === LESS_CERTAIN.RULE)) {
     return { low: s.low, high: s.high, mid: Math.round(p), rule: String(s.rule ?? CHEAP_RANGE.RULE) };
   }
   return cheapPriceRange(p);
@@ -84,9 +101,11 @@ export const RANGE_COPY = {
   cheap: "Prices vary more for cars under £5,000, so we show a range rather than one figure.",
   old: "Prices for older and classic cars vary widely, so we show a range.",
   fallback: "Prices for this car vary, so we show a range.",
+  lessCertain: "Our sources disagreed more than usual on this car, so this range is wider than normal. Check similar adverts before you list.",
 } as const;
 
 export function rangeReasonCopy(range: PriceRange): string {
+  if (range.rule === LESS_CERTAIN.RULE) return RANGE_COPY.lessCertain;
   if (range.rule === OLD_RANGE.RULE) return RANGE_COPY.old;
   if (range.rule === CHEAP_RANGE.RULE || range.mid < CHEAP_RANGE.THRESHOLD) return RANGE_COPY.cheap;
   return RANGE_COPY.fallback;
