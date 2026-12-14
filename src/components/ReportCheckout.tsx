@@ -128,7 +128,15 @@ function returnUrlFor(valuationId: string): string {
   return `${origin}/valuation/${valuationId}?session_id={CHECKOUT_SESSION_ID}&intent=${getIntent()}`;
 }
 
-function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { valuationId: string; onError: (msg: string) => void; onRetry?: () => void; startFailed?: boolean }) {
+/** Safe, non-personal detail logged with checkout_error so a failure can be told apart (card error vs our bug). */
+type CheckoutErrorDetail = { code?: string; kind?: string; msg?: string };
+
+/** Stripe asks for a returnUrl only when the session has none; "cannot provide" is the opposite complaint. */
+export function needsReturnUrl(message: unknown): boolean {
+  return typeof message === "string" && /return_?url/i.test(message) && !/cannot provide|already provided/i.test(message);
+}
+
+function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { valuationId: string; onError: (msg: string, detail?: CheckoutErrorDetail) => void; onRetry?: () => void; startFailed?: boolean }) {
   const checkoutState = useCheckoutElements();
   const [submitting, setSubmitting] = useState(false);
   const [expressReady, setExpressReady] = useState(false);
@@ -158,14 +166,21 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
     setSubmitting(true);
     onError("");
     try {
-      const result = await checkout.confirm({ returnUrl: returnUrlFor(valuationId), ...(opts as object) });
+      // The Checkout Session is created with return_url (create-checkout-session), and Stripe rejects a second
+      // returnUrl here ("You cannot provide `returnUrl` to confirm() when `return_url` was already provided").
+      // So confirm without one. Only if a session ever has no return_url do we retry with our own.
+      let result = await checkout.confirm({ ...(opts as object) });
+      if (result.type === "error" && needsReturnUrl(result.error.message)) {
+        result = await checkout.confirm({ returnUrl: returnUrlFor(valuationId), ...(opts as object) });
+      }
       if (result.type === "error") {
-        onError(result.error.message || "Payment failed. Please try again.");
+        const er = result.error as { code?: string; type?: string; message?: string };
+        onError(er.message || "Payment failed. Please try again.", { kind: "confirm", code: er.code || er.type, msg: er.message });
         setSubmitting(false);
       }
       // success / redirect handled by Stripe (return_url or same-page completion)
     } catch (e: any) {
-      onError(e?.message || "Payment failed. Please try again.");
+      onError(e?.message || "Payment failed. Please try again.", { kind: "exception", msg: e?.message });
       setSubmitting(false);
     }
   };
@@ -315,7 +330,7 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
       ) : null}
       <div className="overflow-hidden rounded-xl border border-white/10 p-3 sm:p-4" style={{ background: "#111111" }}>
         <CheckoutElementsProvider key={attempt} stripe={getStripe()} options={options}>
-          <CheckoutForm valuationId={valuationId} onError={(msg) => { if (msg) ev("checkout_error"); setError(msg || null); }} startFailed={startFailed}
+          <CheckoutForm valuationId={valuationId} onError={(msg, detail) => { if (msg) ev("checkout_error", detail); setError(msg || null); }} startFailed={startFailed}
             onRetry={() => { setError(null); setStartFailed(false); setAttempt((a) => a + 1); }} />
         </CheckoutElementsProvider>
       </div>
