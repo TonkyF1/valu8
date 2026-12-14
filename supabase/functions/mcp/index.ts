@@ -75,6 +75,7 @@ var OLD_RANGE = {
     { minAge: 16, lo: 0.63, hi: 1.4 }
   ]
 };
+var LESS_CERTAIN = { RULE: "less-certain-1", LO: 0.55, HI: 1.9 };
 var num = (x) => typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null;
 function cheapPriceRange(estimate, ageYears) {
   const p = num(estimate);
@@ -98,7 +99,7 @@ function reportPriceRange(report, privateSale) {
   const p = num(privateSale ?? report?.values?.privateSale);
   if (p == null || report?.valuationUnavailable) return null;
   const s = report?.priceRange;
-  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE)) {
+  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE || s.rule === LESS_CERTAIN.RULE)) {
     return { low: s.low, high: s.high, mid: Math.round(p), rule: String(s.rule ?? CHEAP_RANGE.RULE) };
   }
   return cheapPriceRange(p);
