@@ -1,5 +1,7 @@
 /** Small, Stripe-free pieces of the checkout sheet, shared by the homepage flow and the report page. */
+import { useEffect, useState } from "react";
 import type { Intent } from "@/lib/intent";
+import { evidenceChips, isLowConfidence, type ResultEvidence } from "@/lib/resultEvidence";
 import { IntentSwitch } from "@/components/IntentSwitch";
 import { LOCKED_ROWS, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, includesFor } from "./premium";
 
@@ -55,6 +57,111 @@ export function PriceUnlock({ intent, onUnlock, where, rows: count = 3 }: { inte
       </ul>
       <button type="button" className="t8-btn v8-pu-btn" data-testid="price-unlock-button" onClick={onUnlock}>{PREMIUM_CTA}</button>
       <p className="v8-pu-note">One-off payment. {MONEY_BACK}</p>
+    </div>
+  );
+}
+
+/** Under the headline price: what the figure is built from (adverts, MOT tests, confidence), and how to tighten a wide range. */
+export function EvidenceChips({ evidence, onRefine }: { evidence: ResultEvidence | null; onRefine?: () => void }) {
+  const chips = evidenceChips(evidence);
+  if (chips.length === 0) return null;
+  const low = isLowConfidence(evidence);
+  return (
+    <div className="v8-evw" data-testid="result-evidence">
+      <ul className="v8-ev-chips" aria-label="What this price is based on">
+        {chips.map((c) => <li key={c.key} data-tone={c.tone}>{c.tone && <i aria-hidden />}{c.text}</li>)}
+      </ul>
+      {low && (
+        <p className="v8-ev-note">
+          Cars like this vary a lot, so the range is wide. {onRefine && <button type="button" className="v8-ev-link" onClick={onRefine}>Add trim or photos to tighten it</button>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Fixed illustrations only: never this car's figures, so nothing paid-for is ever in the page. */
+const PREVIEW: Record<Intent, { title: string; cells: [string, string]; ad: string; ticks: string[] }> = {
+  selling: {
+    title: "Know what to ask, and the lowest offer to accept.",
+    cells: ["Suggested asking price", "Lowest offer to accept"],
+    ad: "Ready-to-post advert",
+    ticks: ["MOT advisory repair-cost bands", "What a buyer will spot", "PDF report to keep"],
+  },
+  buying: {
+    title: "Know what to pay, and where to open.",
+    cells: ["Suggested opening offer", "Negotiation range"],
+    ad: "Asking price check",
+    ticks: ["Repair cost bands for the MOT advisories", "What to check, from the MOT record", "PDF report to keep"],
+  },
+};
+
+const LockIcon = () => (
+  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.4" /><path d="M5.2 7V5.2a2.8 2.8 0 015.6 0V7" stroke="currentColor" strokeWidth="1.4" /></svg>
+);
+
+/**
+ * Phones only, under the headline price: what the £2.99 Premium Report holds, with locked fixed placeholders.
+ * Replaces the plain blurred rows on the home result (the report page keeps PriceUnlock).
+ */
+export function PremiumPreview({ intent, onUnlock, adverts }: { intent: Intent; onUnlock: () => void; adverts?: number | null }) {
+  const c = PREVIEW[intent];
+  const ticks = [adverts ? `The ${adverts.toLocaleString("en-GB")} UK adverts we compared it with` : "The UK adverts we compared it with", ...c.ticks];
+  return (
+    <div className="v8-pu v8-pp" data-testid="price-unlock" data-where="home">
+      <div className="v8-pp-card">
+        <div className="v8-pp-eb">Premium Report · £2.99</div>
+        <h2 className="v8-pp-h">{c.title}</h2>
+        <div className="v8-pp-grid">
+          {c.cells.map((label) => (
+            <div key={label} className="v8-pp-cell">
+              <small>{label}</small>
+              <b aria-hidden="true">£0,000</b>
+              <span className="sr-only">Locked</span>
+              <em><LockIcon />For this car</em>
+            </div>
+          ))}
+        </div>
+        <div className="v8-pp-ad">
+          <small>{c.ad}</small>
+          <p aria-hidden="true">Well kept, long MOT, full service history. Drives beautifully and ready to go.</p>
+          <span className="sr-only">Locked</span>
+        </div>
+        <ul className="v8-pp-ticks" aria-label={`In your ${PREMIUM_NAME}`}>
+          {ticks.map((t) => <li key={t}>{t}</li>)}
+        </ul>
+        <button type="button" className="t8-btn v8-pu-btn" data-testid="price-unlock-button" onClick={onUnlock}>{PREMIUM_CTA}</button>
+        <p className="v8-pu-note">One-off payment. {MONEY_BACK}</p>
+        <p className="v8-pp-links"><a href="/example-report" target="_blank" rel="noopener">See an example report →</a><span>Secure payment by Stripe</span></p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Phones only: a slim unlock bar once the offer on the page has scrolled out of view (and gone again at the card further down).
+ * Watches the in-page unlock buttons so it never doubles one that is on screen.
+ */
+export function StickyUnlockBar({ priceText, onUnlock }: { priceText: string; onUnlock: () => void }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="price-unlock-button"], [data-testid="offer-button"]'));
+    if (targets.length === 0 || typeof IntersectionObserver === "undefined") return;
+    const visible = new Set<Element>();
+    // Not near the footer: the bar would only cover the links there.
+    const update = () => setShow(visible.size === 0 && window.scrollY > 240 && window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 360);
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) { if (e.isIntersecting) visible.add(e.target); else visible.delete(e.target); }
+      update();
+    }, { rootMargin: "-56px 0px -72px 0px" });
+    targets.forEach((t) => io.observe(t));
+    window.addEventListener("scroll", update, { passive: true });
+    return () => { io.disconnect(); window.removeEventListener("scroll", update); };
+  }, []);
+  return (
+    <div className="v8-sb" data-show={show ? "1" : "0"} data-testid="sticky-unlock" aria-hidden={!show}>
+      <div className="v8-sb-tx"><small>Private sale</small><strong>{priceText}</strong></div>
+      <button type="button" className="v8-sb-btn" tabIndex={show ? 0 : -1} onClick={onUnlock}>Unlock · £2.99</button>
     </div>
   );
 }
