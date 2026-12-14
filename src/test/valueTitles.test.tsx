@@ -69,9 +69,11 @@ describe("/value model page titles, descriptions, H1 and answer line", () => {
     // Every model page title asks the searched question (Google growth plan, 21 Nov 2026).
     for (const m of [...MODEL_PRICES, ...VALUE_SLUG_REGISTRY]) expect(getAnyRouteMeta(`/value/${m.slug}`).title.startsWith("How much is my "), m.slug).toBe(true);
     expect(valueTitle(by("land-rover-range-rover-evoque"))).toBe("How much is my Range Rover Evoque worth? UK prices | Valu8");
-    expect(valueTitle(by("ford-kuga"))).toBe("How much is my Ford Kuga worth? UK prices by year | Valu8");
+    // 14 Dec 2026: Ford Kuga is one of five pages that lead with "Free, no email" (FREE_NO_EMAIL_SLUGS).
+    expect(valueTitle(by("ford-kuga"))).toBe("How much is my Ford Kuga worth? Free, no email | Valu8");
+    expect(valueTitle(by("ford-puma"))).toBe("How much is my Ford Puma worth? UK prices by year | Valu8");
     // Hand-written titles (enrichedModels.ts): Kuga keeps "valuation" (its clicked query), Discovery Sport the full name.
-    expect(valueMeta(by("ford-kuga")).title).toBe("How much is my Ford Kuga worth? Free valuation | Valu8");
+    expect(valueMeta(by("ford-kuga")).title).toBe("How much is my Ford Kuga worth? Free valuation, no email");
     expect(valueMeta(by("land-rover-discovery-sport")).title).toBe("How much is my Land Rover Discovery Sport worth? | Valu8");
   });
   it("description uses the lowest/highest band medians and drops the bracket only when too long", () => {

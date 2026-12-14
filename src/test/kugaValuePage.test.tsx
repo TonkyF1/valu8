@@ -27,7 +27,7 @@ const faqLd = () => {
 describe("Ford Kuga value page", () => {
   it("targets 'how much is my Ford Kuga worth' and 'Ford Kuga valuation' in a title within 60 characters and a description within 155", () => {
     const meta = valueMeta(kuga);
-    expect(meta.title).toBe("How much is my Ford Kuga worth? Free valuation | Valu8");
+    expect(meta.title).toBe("How much is my Ford Kuga worth? Free valuation, no email");
     expect(meta.title.length).toBeLessThanOrEqual(60);
     expect(meta.description.startsWith("How much is your Ford Kuga worth? Free instant Ford Kuga valuation by reg")).toBe(true);
     expect(meta.description.length).toBeLessThanOrEqual(155);

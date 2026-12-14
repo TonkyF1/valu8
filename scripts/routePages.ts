@@ -6,8 +6,9 @@ import { routeHtml } from "./routeHtml";
 import { GUIDES, GUIDE_ARTICLE_JSONLD_ID, guideArticleHtml, guideArticleJsonLd, guideFaqJsonLd, guidesIndexBodyHtml } from "../src/data/guides";
 import { CAR_MODELS } from "../src/data/carModels";
 import { MODEL_PRICES } from "../src/data/modelPriceBands";
-import { hubHeadHtml, registryOnlyModels, valueBodyHtml, valueFallbackBodyHtml, valueHeadHtml, valueIndexBodyHtml, valuePath, yearBodyHtml, yearPath, type ValueRef } from "../src/data/valuePages";
+import { hubHeadHtml, makeHeadHtml, makePageBodyHtml, registryOnlyModels, valueBodyHtml, valueFallbackBodyHtml, valueHeadHtml, valueIndexBodyHtml, valuePath, yearBodyHtml, yearPath, type ValueRef } from "../src/data/valuePages";
 import { VALUE_SLUG_REGISTRY } from "../src/data/valueSlugRegistry";
+import { MAKE_PAGES } from "../src/data/makePages";
 import { carModelBodyHtml, carModelJsonLd, carPath, carRedirectBodyHtml, carRedirectHeadHtml, carValueMatch, carValuesHubBodyHtml, carValuesHubHeadHtml } from "../src/data/carValueContent";
 import { faqPageHeadHtml, homepageFaqHeadHtml, staticPageBodyHtml } from "../src/data/staticPageContent";
 import { enrichedYearFaqJsonLd, findEnrichedYear } from "../src/data/enrichedYears";
@@ -25,6 +26,8 @@ export function routeExtra(meta: RouteMeta): Extra | undefined {
   if (pageBody) return meta.path === "/faq" ? { bodyHtml: pageBody, headHtml: faqPageHeadHtml } : { bodyHtml: pageBody };
   if (meta.path === HISTORY_PAGE_PATH) return { bodyHtml: historyCheckBodyHtml(), headHtml: historyCheckHeadHtml() };
   if (meta.path === "/value") return { bodyHtml: valueIndexBodyHtml(), headHtml: hubHeadHtml("Car values", "/value") };
+  const make = MAKE_PAGES.find((p) => p.path === meta.path);
+  if (make) return { bodyHtml: makePageBodyHtml(make), headHtml: makeHeadHtml(make) };
   const vm = MODEL_PRICES.find((m) => valuePath(m) === meta.path);
   if (vm) return { bodyHtml: valueBodyHtml(vm), headHtml: valueHeadHtml(vm) };
   const fallback = registryOnlyModels().find((v) => valuePath(v) === meta.path);
@@ -78,7 +81,7 @@ export function routeData() {
   const y: Record<string, string> = {};
   for (const m of MODEL_PRICES) if (m.years.length) y[m.slug] = yearRanges(m.years.map((x) => x.year));
   return {
-    v: [...new Set([...VALUE_SLUG_REGISTRY.map((r) => r.slug), ...MODEL_PRICES.map((m) => m.slug)])],
+    v: [...new Set([...VALUE_SLUG_REGISTRY.map((r) => r.slug), ...MODEL_PRICES.map((m) => m.slug), ...MAKE_PAGES.map((p) => p.slug)])],
     y,
     c: CAR_MODELS.map((m) => `${m.makeSlug}/${m.slug}`),
   };

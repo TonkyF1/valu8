@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { useSeo } from "@/lib/seo";
 import { getValueRouteMeta } from "@/data/valueRoutes";
 import { valueModelPath, valueModelsByMake } from "@/data/valueModels";
+import { findMakePage, findMakePageByMake, type MakePage } from "@/data/makePages";
 import { modelDisplayName } from "@/data/modelDisplayName";
 import { findModelPrices, findYearPrices } from "@/data/modelPriceBands";
 import { VALUE_BREADCRUMB_JSONLD_ID, VALUE_FAQ_JSONLD_ID, VALUE_NO_DATA_COPY, findRegistryOnly, valueAnswer, valueH1, valueBreadcrumbJsonLd, valueDepreciation, valueFaqJsonLd, valueGuidance, type ValueRef } from "@/data/valuePages";
 import { HUB_BREADCRUMB_JSONLD_ID, PRICE_TYPES_COPY, PRICE_TYPES_H2, priceTypesLinks, VALUE_DEPRECIATION_H2, VALUE_MILEAGE_H2, VALUE_MILEAGE_INTRO, VALUE_PAGES_MODIFIED_ISO, VALUE_UPDATED_TEXT, VALUE_WEBPAGE_JSONLD_ID, hubBreadcrumbJsonLd, valueDepreciationText, valueMileageYear, valueWebPageJsonLd } from "@/data/valuePages";
+import { makeAllLabel, makeFactors, makeFactorsH2, makeH1, makeIntro, makeRows, makeTableH2, makeTableNote, makeBreadcrumbJsonLd, makeWebPageJsonLd, otherMakePages } from "@/data/valuePages";
 import { VALUE_INDEX_H1, VALUE_INDEX_INTRO, sameMakeModels, VALUE_TABLE_NOTE, VALUE_YEARS_INTRO, YEAR_NOTE, gbp, miles, neighbourYears, valueIntro, valueName, valuePath, yearIntro, yearPath } from "@/data/valuePages";
 import { Card, Disclosure, HBars, StatTile, YearChart } from "@/components/value/ValueVisuals";
 import { VALUE_GRID_CLASS, VALUE_RAIL_CLASS, valueHeadlineBand } from "@/data/valuePages";
@@ -182,6 +184,7 @@ function MoreFromMake({ slug, make }: { slug: string; make: string }) {
           <li key={v.slug}><Link to={valueModelPath(v)} className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card/60 px-4 hover:border-primary/60 hover:text-primary transition-colors">{modelDisplayName(v)}</Link></li>
         ))}
       </ul>
+      {findMakePageByMake(make) && <p className="mt-3 text-sm"><Link to={findMakePageByMake(make)!.path} className="text-primary hover:underline">{makeAllLabel(make)}</Link></p>}
     </section>
   );
 }
@@ -196,6 +199,7 @@ export function ValueIndex() {
       {valueModelsByMake().map((g) => (
         <section key={g.make} className="mt-8" aria-labelledby={`make-${g.make}`}>
           <h2 id={`make-${g.make}`} className="text-lg font-semibold mb-2">{g.make}</h2>
+          {findMakePageByMake(g.make) && <p className="mb-2 text-sm"><Link to={findMakePageByMake(g.make)!.path} className="text-primary hover:underline">{makeAllLabel(g.make)}</Link></p>}
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {g.models.map((v) => (
               <li key={v.slug}>
@@ -212,7 +216,73 @@ export function ValueIndex() {
   );
 }
 
+/** Same visible content as makePageBodyHtml() in valuePages.ts (the build-time HTML). */
+function MakeValue({ p }: { p: MakePage }) {
+  const rows = makeRows(p);
+  useSeo(getValueRouteMeta(p.path));
+  useHeadJsonLd(VALUE_BREADCRUMB_JSONLD_ID, makeBreadcrumbJsonLd(p));
+  useHeadJsonLd(VALUE_WEBPAGE_JSONLD_ID, makeWebPageJsonLd(p));
+  return (
+    <Shell>
+      <Crumbs name={p.make} />
+      <div className="rounded-3xl border border-border bg-gradient-to-b from-card to-background p-5 md:p-9">
+        <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">{makeH1(p.make)}</h1>
+        <p className="text-muted-foreground mt-4 leading-relaxed">{makeIntro(p.make)}</p>
+        <div className="cta mt-6 rounded-2xl border border-primary/30 bg-background/70 p-5">
+          <h2 className="text-lg font-semibold">Get a figure for your {p.make}</h2>
+          <p className="text-sm text-muted-foreground mt-1">Enter your reg for a free valuation based on your car's year, mileage and MOT history.</p>
+          <p className="mt-4"><Button asChild variant="hero" size="lg" className="w-full min-h-14"><Link to="/">Value my {p.make} free <ArrowRight className="h-4 w-4" aria-hidden /></Link></Button></p>
+        </div>
+      </div>
+      <Card className="mt-6">
+        <section aria-labelledby="make-models">
+          <h2 id="make-models" className="text-xl font-semibold mb-3">{makeTableH2(p.make)}</h2>
+          <div className="overflow-x-auto rounded-xl border border-border text-sm">
+            <table className="w-full">
+              <caption className="sr-only">{p.make} models and typical UK asking prices</caption>
+              <thead className="text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-4 py-3 font-medium">Model</th><th className="px-4 py-3 font-medium">Typical asking prices</th><th className="px-4 py-3 font-medium">Adverts</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.slug} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3"><Link to={`/value/${r.slug}`} className="text-primary hover:underline">{r.name}</Link></td>
+                    <td className="px-4 py-3 tabular-nums">{r.range ?? "Not enough recent adverts"}</td>
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{r.adverts ?? "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground mt-4 leading-relaxed">{makeTableNote(p.make)}</p>
+        </section>
+      </Card>
+      <Card className="mt-6">
+        <section aria-labelledby="make-factors">
+          <h2 id="make-factors" className="text-xl font-semibold mb-3">{makeFactorsH2(p.make)}</h2>
+          <ul className="grid gap-3 text-sm sm:grid-cols-2">
+            {makeFactors(p.make).map((t) => <li key={t} className="rounded-xl border border-border bg-background/60 p-3">{t}</li>)}
+          </ul>
+        </section>
+      </Card>
+      <section className="mt-10" aria-labelledby="more-values">
+        <h2 id="more-values" className="text-lg font-semibold mb-2">More car values</h2>
+        <ul className="flex flex-wrap gap-2 text-sm">
+          {otherMakePages(p).map((o) => (
+            <li key={o.slug}><Link to={o.path} className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card/60 px-4 hover:border-primary/60 hover:text-primary transition-colors">{makeAllLabel(o.make)}</Link></li>
+          ))}
+          <li><Link to="/value" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card/60 px-4 hover:border-primary/60 hover:text-primary transition-colors">All models</Link></li>
+        </ul>
+      </section>
+    </Shell>
+  );
+}
+
 export default function ModelValue() {
+  const { slug } = useParams();
+  const makePage = findMakePage(slug);
+  return makePage ? <MakeValue p={makePage} /> : <ModelValuePage />;
+}
+
+function ModelValuePage() {
   const { slug } = useParams();
   const m = findModelPrices(slug);
   // A published slug with no current price data still gets its page (registry), just without the table.

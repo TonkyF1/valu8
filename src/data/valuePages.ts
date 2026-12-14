@@ -9,6 +9,7 @@ import { CAR_MODELS, SEGMENT_LABEL, SEGMENT_TIPS, type CarModelPage } from "./ca
 import { carRelated, carValueMatch, modelFaqs, modelSteps } from "./carValueContent";
 import { SITE_URL } from "./routeMeta";
 import { VALUE_SLUG_REGISTRY, type ValueSlugEntry } from "./valueSlugRegistry";
+import { MAKE_PAGES, MAKE_PAGES_MODIFIED_ISO, findMakePageByMake, makePageDescription, makePagePath, makePageTitle, type MakePage } from "./makePages";
 
 /** The parts of a model every /value/:slug page needs; priced models (ModelPrices) and registry-only slugs both fit. */
 export type ValueRef = Pick<ModelPrices, "slug" | "make" | "model">;
@@ -29,9 +30,18 @@ export const miles = (n: number) => n.toLocaleString("en-GB") + " miles";
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 155;
 
+/** Model pages whose title and description lead with "Free, no email needed" (people search "car valuation free no
+ *  email"). The app really is free with no email or account: guests get a full valuation (see src/lib/guest.ts). Add a
+ *  slug here to extend it to another model; titles fall back to the old wording when the new one is over 60 chars. */
+export const FREE_NO_EMAIL_SLUGS = new Set(["ford-focus", "ford-fiesta", "nissan-qashqai", "ford-kuga", "vauxhall-astra"]);
+
 /** First "How much is my X worth?" title that fits 60 chars: with "UK prices", full name before the name without a
  *  leading "Land Rover ", then the bare question, so every model page title matches the searched question. */
 export function valueTitle(m: ValueRef): string {
+  if (FREE_NO_EMAIL_SLUGS.has(m.slug)) {
+    const t = `How much is my ${valueName(m)} worth? Free, no email | Valu8`;
+    if (t.length <= TITLE_MAX) return t;
+  }
   const tiers = (n: string) => [
     `How much is my ${n} worth? UK prices by year | Valu8`,
     `How much is my ${n} worth? UK prices | Valu8`,
@@ -50,7 +60,13 @@ export function valueMeta(m: ModelPrices) {
   const range = lo === hi ? lo : `${lo}–${hi}`;
   const e = findEnrichedModel(m.slug);
   // Click-through: answer the searched question, show the price range and data month, offer the free instant valuation.
+  const freeNoEmail = FREE_NO_EMAIL_SLUGS.has(m.slug) ? [
+    `How much is your ${name} worth? Free, no email needed: value it by reg in seconds. UK asking prices ${range} by year (${PRICE_DATA_UPDATED}).`,
+    `How much is your ${name} worth? Free, no email needed: value it by reg in seconds. UK asking prices ${range} by year.`,
+    `How much is your ${name} worth? Free, no email needed: value it by reg. UK asking prices ${range}.`,
+  ] : [];
   const options = [
+    ...freeNoEmail,
     `How much is your ${name} worth? UK asking prices ${range} by year (${PRICE_DATA_UPDATED}). Get a free instant valuation by reg.`,
     `How much is your ${name} worth? UK asking prices ${range} by year. Get a free instant valuation by reg.`,
     `How much is your ${name} worth? UK prices ${range}. Free instant valuation by reg.`,
@@ -357,7 +373,9 @@ function priceTypesHtml(m: ValueRef): string {
 function moreFromMakeHtml(m: ValueRef): string {
   const others = sameMakeModels(m.slug, m.make);
   if (!others.length) return "";
-  return `<section class="mt-10"><h2>More ${esc(m.make)} asking prices</h2>` + chips(others.map((v) => `<li><a class="${CHIP}" href="${valueModelPath(v)}">${esc(modelDisplayName(v))}</a></li>`).join("")) + `</section>`;
+  const mp = findMakePageByMake(m.make);
+  return `<section class="mt-10"><h2>More ${esc(m.make)} asking prices</h2>` + chips(others.map((v) => `<li><a class="${CHIP}" href="${valueModelPath(v)}">${esc(modelDisplayName(v))}</a></li>`).join(""))
+    + (mp ? `<p class="mt-3 text-sm"><a class="text-primary" href="${mp.path}">${esc(makeAllLabel(mp.make))}</a></p>` : "") + `</section>`;
 }
 
 function guidanceHtml(m: ValueRef): string {
@@ -446,6 +464,75 @@ export function valueFallbackBodyHtml(m: ValueRef): string {
 
 export function valueIndexBodyHtml(): string {
   return `<main id="main"><h1>${esc(VALUE_INDEX_H1)}</h1><p>${esc(VALUE_INDEX_INTRO)}</p>`
-    + valueModelsByMake().map((g) => `<section><h2>${esc(g.make)}</h2><ul>` + g.models.map((v) => `<li><a href="${valueModelPath(v)}">How much is my ${esc(modelDisplayName(v))} worth?</a></li>`).join("") + `</ul></section>`).join("")
+    + valueModelsByMake().map((g) => { const mp = findMakePageByMake(g.make); return `<section><h2>${esc(g.make)}</h2>${mp ? `<p><a href="${mp.path}">${esc(makeAllLabel(mp.make))}</a></p>` : ""}<ul>` + g.models.map((v) => `<li><a href="${valueModelPath(v)}">How much is my ${esc(modelDisplayName(v))} worth?</a></li>`).join("") + `</ul></section>`; }).join("")
     + `<p><a href="/valuation/new">Value a car free</a></p></main>`;
+}
+
+
+// ---------- Make pages (/value/audi, /value/ford): see makePages.ts ----------
+
+const withArticle = (make: string) => (/^[aeiou]/i.test(make) ? "an " : "a ") + make;
+export const makeAllLabel = (make: string) => `All ${make} values`;
+export const makeH1 = (make: string) => `${make} value: how much is my ${make} worth?`;
+export const makeIntro = (make: string) =>
+  `${make} values depend mostly on the model, its age and its mileage. Below is every ${make} model we track, with the typical UK asking price range from the oldest to the newest year group. Pick yours for prices by year, or enter your reg for a free valuation of your own ${make}: no email or account needed.`;
+export const makeTableH2 = (make: string) => `${make} models and typical UK asking prices`;
+export const makeTableNote = (make: string) =>
+  `Typical asking prices from UK adverts (updated ${PRICE_DATA_UPDATED}): the lowest and highest median price across each model's year groups. They are a guide, not a valuation of your own ${make}.`;
+export const makeFactorsH2 = (make: string) => `What changes the value of ${withArticle(make)}`;
+export const makeFactors = (make: string): string[] => [
+  `Model and engine: the same ${make} badge can mean very different money depending on the model, engine and fuel type.`,
+  `Age and mileage: these matter most. Compare cars of the same year and a similar mileage, not just the same model.`,
+  `Trim and condition: higher trims and a clean, well-kept car sit towards the top of the asking prices.`,
+  `Service and MOT history: a full service record and a clean MOT history help a ${make} hold its price.`,
+];
+
+export type MakeRow = { slug: string; name: string; range: string | null; adverts: number | null; listings: number };
+/** One row per model of the make, most-advertised first (models without price data last, A–Z). */
+export function makeRows(p: MakePage): MakeRow[] {
+  return p.models.map((v): MakeRow => {
+    const m = MODEL_PRICES.find((x) => x.slug === v.slug);
+    const meds = m ? m.bands.map((b) => b.median) : [];
+    const lo = meds.length ? Math.min(...meds) : 0, hi = meds.length ? Math.max(...meds) : 0;
+    return { slug: v.slug, name: modelDisplayName(v), range: meds.length ? (lo === hi ? gbp(lo) : `${gbp(lo)} to ${gbp(hi)}`) : null, adverts: m ? m.listings : null, listings: m ? m.listings : 0 };
+  }).sort((a, b) => b.listings - a.listings || a.name.localeCompare(b.name, "en-GB", { numeric: true }));
+}
+export const otherMakePages = (p: MakePage) => MAKE_PAGES.filter((x) => x.slug !== p.slug);
+
+export const makeMeta = (p: MakePage) => ({ path: p.path, title: makePageTitle(p.make), description: makePageDescription(p.make) });
+
+export function makeBreadcrumbJsonLd(p: MakePage): string {
+  return JSON.stringify({
+    "@context": "https://schema.org", "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Car values", item: `${SITE_URL}${VALUE_INDEX_PATH}` },
+      { "@type": "ListItem", position: 3, name: p.make, item: SITE_URL + p.path },
+    ],
+  }).replace(/</g, "\\u003c");
+}
+export function makeWebPageJsonLd(p: MakePage): string {
+  const meta = makeMeta(p);
+  return JSON.stringify({
+    "@context": "https://schema.org", "@type": "WebPage",
+    "@id": SITE_URL + p.path, url: SITE_URL + p.path,
+    name: meta.title, description: meta.description, inLanguage: "en-GB",
+    dateModified: MAKE_PAGES_MODIFIED_ISO,
+    isPartOf: { "@type": "WebSite", name: "Valu8", url: `${SITE_URL}/` },
+  }).replace(/</g, "\\u003c");
+}
+export const makeHeadHtml = (p: MakePage) =>
+  `<script type="application/ld+json" id="${VALUE_BREADCRUMB_JSONLD_ID}">${makeBreadcrumbJsonLd(p)}</script>\n`
+  + `<script type="application/ld+json" id="${VALUE_WEBPAGE_JSONLD_ID}">${makeWebPageJsonLd(p)}</script>`;
+
+/** Build-time body for a make page (React twin: MakeValue in ModelValue.tsx). */
+export function makePageBodyHtml(p: MakePage): string {
+  const make = esc(p.make);
+  const rows = makeRows(p);
+  const table = `<div class="${TABLE_WRAP}"><table><caption>${make} models and typical UK asking prices</caption><thead><tr><th>Model</th><th>Typical asking prices</th><th>Adverts</th></tr></thead><tbody>`
+    + rows.map((r) => `<tr><td><a href="/value/${r.slug}">${esc(r.name)}</a></td><td>${r.range ?? "Not enough recent adverts"}</td><td>${r.adverts ?? "–"}</td></tr>`).join("") + `</tbody></table></div>`;
+  return `${MAIN_OPEN}${CRUMBS(make)}<div class="${HERO}"><h1>${esc(makeH1(p.make))}</h1><p class="text-muted-foreground mt-4 leading-relaxed">${esc(makeIntro(p.make))}</p>${CTA_BOX(make)}</div>`
+    + card(`<section><h2>${esc(makeTableH2(p.make))}</h2>${table}<p class="text-xs text-muted-foreground mt-4 leading-relaxed">${esc(makeTableNote(p.make))}</p></section>`)
+    + card(`<section><h2>${esc(makeFactorsH2(p.make))}</h2><ul class="grid gap-3 text-sm sm:grid-cols-2">${makeFactors(p.make).map((t) => `<li class="rounded-xl border border-border bg-background/60 p-3">${esc(t)}</li>`).join("")}</ul></section>`)
+    + `<section class="mt-10"><h2>More car values</h2>${chips(otherMakePages(p).map((o) => `<li><a class="${CHIP}" href="${o.path}">${esc(makeAllLabel(o.make))}</a></li>`).join("") + `<li><a class="${CHIP}" href="/value">All models</a></li>`)}</section></main>`;
 }

@@ -42,13 +42,14 @@ function highMileageExample(m: ModelPrices) {
 const fordKuga: EnrichedModel = {
   slug: "ford-kuga",
   modifiedIso: "2026-11-21",
-  title: "How much is my Ford Kuga worth? Free valuation | Valu8",
+  title: "How much is my Ford Kuga worth? Free valuation, no email",
   description: (m) => {
     const span = yearSpan(m);
     const years = span ? ` for every year from ${span.first} to ${span.last}` : "";
     return fit(
-      `How much is your Ford Kuga worth? Free instant Ford Kuga valuation by reg, plus UK asking prices${years} and by mileage (${PRICE_DATA_UPDATED}).`,
-      `How much is your Ford Kuga worth? Free instant Ford Kuga valuation by reg, plus UK asking prices by year and mileage (${PRICE_DATA_UPDATED}).`,
+      `How much is your Ford Kuga worth? Free instant Ford Kuga valuation by reg, no email needed, plus UK asking prices${years} and by mileage.`,
+      `How much is your Ford Kuga worth? Free instant Ford Kuga valuation by reg, no email needed, plus UK asking prices by year and mileage.`,
+      `How much is your Ford Kuga worth? Free Ford Kuga valuation by reg, no email needed, plus UK asking prices by year.`,
     );
   },
   markdown: (m) => {

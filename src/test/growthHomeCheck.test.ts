@@ -17,7 +17,7 @@ const ld = (html: string, id: string) => {
 describe("homepage head", () => {
   it("title targets 'free car valuation online' / 'value my car' within 60 chars; description <= 160", () => {
     const m = getRouteMeta("/");
-    expect(m.title).toBe("Free Car Valuation Online by Reg | Value My Car UK | Valu8");
+    expect(m.title).toBe("Free Car Valuation, No Email | Value My Car UK | Valu8");
     expect(m.title.length).toBeLessThanOrEqual(60);
     expect(m.description.length).toBeLessThanOrEqual(160);
     const html = built("/");
