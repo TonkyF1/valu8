@@ -1,14 +1,19 @@
 // Valu8 — Generates ready-to-post car adverts using Lovable AI.
-// Signed-in callers: as before (JWT user). Guests: only for a valuation they own (guest token hash) whose
-// £2.99 report is unlocked (paid purchase or redeemed referral). The guest path builds the prompt from the
-// stored valuation, not from client-sent figures, caps generations per valuation, and saves the result
-// on the valuation so it is there next time.
+// Signed-in callers: as before (JWT user). Without an account, only for a valuation whose £2.99 report is
+// unlocked (paid purchase or redeemed referral):
+//  - the guest who made it (guest token hash) can write and rewrite the advert, capped per valuation per day;
+//  - anyone else holding the link to that paid report (the payer on another device, or a shared link) gets the
+//    advert already kept with the report, or has the first one written. They can never rewrite it.
+// Both build the prompt from the stored valuation, never from client-sent figures, and keep the result on the
+// valuation so every later view (and the PDF) has it.
 import { adminClient, checkLimit, corsHeaders, guard, json } from "../_shared/guard.ts";
 import { capturePosthogAiGeneration } from "../_shared/posthog.ts";
 import { guestOwns, reportEntitlement, UUID_RE } from "../_shared/entitlement.ts";
-import { advertRequestFromValuation, cleanLocation, type AdvertRequest } from "../_shared/advertRequest.ts";
+import { advertAccess, advertRequestFromValuation, advertUserText, cleanLocation, savedAdvert, type AdvertRequest } from "../_shared/advertRequest.ts";
 
 const GUEST_ADVERTS_PER_VALUATION_PER_DAY = 5;
+/** Link viewers only ever trigger the first advert; this caps retries if writing or saving it keeps failing. */
+const LINK_ADVERTS_PER_VALUATION_PER_DAY = 3;
 
 const SYSTEM_PROMPT = `You are Valu8's expert UK car-advert copywriter. You write adverts for PRIVATE sellers that sound natural, enthusiastic but never overhyped or salesy. Honest, warm, confident. UK English. Use £ for prices.
 
@@ -20,6 +25,7 @@ You will be given vehicle data and must produce three versions:
 Rules:
 - Always include: year, make, model, mileage, MOT info if provided, asking price, location if provided.
 - Never invent service history, owners, accidents, or features not implied by the data.
+- Use only facts given in the data. Leave out anything marked "not provided" or "not assessed"; never state or imply a condition rating that was not given.
 - No emojis except optionally a single 🚗 or ✅ in the full version.
 - End each version with a clear call-to-action (e.g. "Viewings welcome", "Serious enquiries only please").
 - Write in first person ("I'm selling...") — it's a private seller.
@@ -50,11 +56,11 @@ Deno.serve(async (req) => {
   try {
     const raw = (await req.json().catch(() => null)) as any;
     let body: AdvertRequest;
-    let guestValuation: { id: string; report: any } | null = null;
-    if (g.userId) {
+    let guestValuation: { id: string; report: any; firstOnly: boolean } | null = null;
+    if (g.userId && raw?.linkView !== true) {
       body = raw as AdvertRequest;
     } else {
-      // Guest path: must own the valuation and have the paid report.
+      // No-account path (and a signed-in viewer of someone else's shared link): the report must be paid for.
       const valuationId = String(raw?.valuationId ?? "");
       if (!UUID_RE.test(valuationId)) return json({ error: "Please sign in to continue." }, 401);
       const db = adminClient();
@@ -62,16 +68,23 @@ Deno.serve(async (req) => {
       const { data: row } = await db.from("valuations")
         .select("id, user_id, guest_token_hash, make, model, year, mileage, registration, mot_expiry, report")
         .eq("id", valuationId).maybeSingle();
-      if (!(await guestOwns(row, raw?.guestToken))) return json({ error: "Not your valuation." }, 403);
+      if (!row) return json({ error: "Valuation not found." }, 404);
       const ent = await reportEntitlement(db, valuationId);
-      if (!ent.paid) return json({ error: "The advert comes with the full report.", code: "not_paid" }, 402);
-      if (!(await checkLimit(`advert:guest:v:${valuationId}:d`, 86400, GUEST_ADVERTS_PER_VALUATION_PER_DAY))) {
+      const saved = savedAdvert((row as any).report);
+      const access = advertAccess({ guestOwner: await guestOwns(row, raw?.guestToken), paid: ent.paid, hasSaved: !!saved });
+      if (access === "not_paid") return json({ error: "The advert comes with the full report.", code: "not_paid" }, 402);
+      // Link viewer and an advert is already kept with the report: hand it back, nothing is written.
+      if (access === "link_saved") return json({ advert: saved!.adverts, location: saved!.location, saved: true });
+      const [key, cap] = access === "owner"
+        ? [`advert:guest:v:${valuationId}:d`, GUEST_ADVERTS_PER_VALUATION_PER_DAY]
+        : [`advert:link:v:${valuationId}:d`, LINK_ADVERTS_PER_VALUATION_PER_DAY];
+      if (!(await checkLimit(key, 86400, cap))) {
         return json({ error: "You've made a few adverts for this car today. Edit the last one, or try again tomorrow." }, 429);
       }
       const built = advertRequestFromValuation(row, raw?.location);
       if (!built) return json({ error: "This valuation doesn't have enough detail for an advert." }, 400);
       body = built;
-      guestValuation = { id: valuationId, report: (row as any).report ?? {} };
+      guestValuation = { id: valuationId, report: (row as any).report ?? {}, firstOnly: access === "link_first" };
     }
     if (!body?.make || !body?.model || !body?.year || !body?.price) {
       return new Response(JSON.stringify({ error: "Missing required fields" }), {
@@ -82,24 +95,7 @@ Deno.serve(async (req) => {
     const LOVABLE_API_KEY = (Deno.env.get("AI_API_KEY") || Deno.env.get("LOVABLE_API_KEY"));
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const userText =
-`Vehicle:
-- ${body.year} ${body.make} ${body.model}
-- Mileage: ${body.mileage.toLocaleString()} miles
-- Registration: ${body.registration || "not provided"}
-- MOT expiry: ${body.motExpiry || "not provided"}
-- Location: ${body.location || "not provided"}
-- Asking price: £${body.price.toLocaleString()}
-- Condition: ${body.conditionLabel} (${body.conditionScore}/10)
-
-Valu8 honest analysis:
-${body.honestAnalysis}
-
-Key strengths:
-${body.strengths.map(s => `- ${s}`).join("\n")}
-${body.highlights?.length ? `\nFeatures to highlight:\n${body.highlights.map(s => `- ${s}`).join("\n")}` : ""}
-
-Generate the three advert versions now. Call valu8_advert.`;
+    const userText = advertUserText(body);
 
     const aiStart = Date.now();
     const aiModel = Deno.env.get("AI_MODEL") || "google/gemini-2.5-flash";
@@ -148,10 +144,20 @@ Generate the three advert versions now. Call valu8_advert.`;
 
 
     if (guestValuation) {
-      // Guests can't write to valuations (RLS), so keep the generated advert on the valuation for them.
-      const db = adminClient();
-      const savedAdvert = { adverts: { short: String(advert.short ?? ""), medium: String(advert.medium ?? ""), full: String(advert.full ?? "") }, location: cleanLocation(raw?.location) ?? "", savedAt: new Date().toISOString() };
-      const { error: saveErr } = await db!.from("valuations").update({ report: { ...guestValuation.report, advert: savedAdvert } }).eq("id", guestValuation.id).is("user_id", null);
+      // No account here, so the browser can't write to valuations (RLS): keep the advert on the valuation.
+      // The owning guest's valuation has no user; a link viewer's first advert may belong to an account's valuation,
+      // and is only kept when none has been saved in the meantime.
+      const db = adminClient()!;
+      const kept = { adverts: { short: String(advert.short ?? ""), medium: String(advert.medium ?? ""), full: String(advert.full ?? "") }, location: cleanLocation(raw?.location) ?? "", savedAt: new Date().toISOString() };
+      if (guestValuation.firstOnly) {
+        const { data: now } = await db.from("valuations").select("report").eq("id", guestValuation.id).maybeSingle();
+        const already = savedAdvert((now as any)?.report);
+        if (already) return json({ advert: already.adverts, location: already.location, saved: true });
+        const { error: saveErr } = await db.from("valuations").update({ report: { ...((now as any)?.report ?? guestValuation.report), advert: kept } }).eq("id", guestValuation.id);
+        if (saveErr) console.warn("link advert save failed", saveErr.message);
+        return json({ advert: kept.adverts, location: kept.location, saved: !saveErr });
+      }
+      const { error: saveErr } = await db.from("valuations").update({ report: { ...guestValuation.report, advert: kept } }).eq("id", guestValuation.id).is("user_id", null);
       if (saveErr) console.warn("guest advert save failed", saveErr.message);
     }
 

@@ -1,5 +1,6 @@
 /** Premium Report (£2.99) copy. Only things the paid report really contains. */
 import type { Intent } from "@/lib/intent";
+import { CONTACT_EMAIL } from "@/lib/site";
 
 export const PREMIUM_NAME = "Premium Report";
 export const PREMIUM_TITLE = "Premium Report · £2.99";
@@ -7,6 +8,13 @@ export const PREMIUM_CTA = "Unlock Premium Report · £2.99";
 export const PREMIUM_REASSURE = "One-off payment. No subscription.";
 /** Money-back promise (wording approved by Tony, 21 Nov 2026). Shown wherever someone can pay. */
 export const MONEY_BACK = "Not useful? Email us within 14 days for a full refund.";
+/** How to claim it: the same route and details as Terms section 3. Refunds are made by hand from the payment record. */
+export const REFUND_EMAIL = CONTACT_EMAIL;
+export const REFUND_HOW = `Email ${CONTACT_EMAIL} within 14 days of buying, with the car's registration or the email address you paid with. You don't need to give a reason.`;
+export const REFUND_TIMING = "We refund to the original payment method, usually within 5 to 10 working days.";
+/** Opens the buyer's own email app with the subject filled in. Nothing is sent by the site. */
+export const refundMailto = (registration?: string | null) =>
+  `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Refund request${registration ? `: ${registration.toUpperCase().replace(/[^A-Z0-9]/g, "")}` : ""}`)}`;
 /**
  * Consumer Contracts Regulations 2013 (reg. 37): express consent to immediate supply of digital content and
  * acknowledgement that the statutory cancellation right is lost once it is supplied. Shown next to every pay button.

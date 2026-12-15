@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { buildPurchaseRows, fallbackSessionId, purchaseRef, recordPurchaseEvents } from "../../supabase/functions/_shared/purchaseEvents";
+import { buildPurchaseRows, fallbackSessionId, LOG_RETRY_WINDOW_S, purchaseRef, recordPurchaseEvents, wantsRetry } from "../../supabase/functions/_shared/purchaseEvents";
 import { isFreshValuation, stripSessionId, FRESH_VALUATION_MS } from "@/lib/purchaseReturn";
 import { analyticsSessionId } from "@/lib/analytics";
 import { funnelSessionId } from "@/lib/funnel";
@@ -14,10 +14,16 @@ const session = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-/** In-memory stand-in for the two tables, with the filters recordPurchaseEvents uses. */
-function fakeDb(opts: { failInsert?: Record<string, number> } = {}) {
+/**
+ * In-memory stand-in for the two tables, with the filters recordPurchaseEvents uses and the database's own rules:
+ * the unique index per payment ref (migration 0009) and, optionally, a slow or failing insert.
+ */
+function fakeDb(opts: { failInsert?: Record<string, number>; noRefColumn?: boolean; slow?: boolean } = {}) {
   const tables: Record<string, any[]> = { site_events: [], funnel_events: [] };
   const fails = { ...(opts.failInsert ?? {}) };
+  const tick = () => (opts.slow ? new Promise((r) => setTimeout(r, 5)) : Promise.resolve());
+  const refOf = (table: string, row: any) => (table === "site_events" ? row.props?.ref : row.ref);
+  const purchase = (table: string, row: any) => (table === "site_events" ? row.event === "purchase_confirmed" : row.step === "report_purchased");
   return {
     tables,
     from(table: string) {
@@ -25,12 +31,17 @@ function fakeDb(opts: { failInsert?: Record<string, number> } = {}) {
       const q: any = {
         select: () => q,
         eq: (col: string, val: unknown) => { filters.push([col, val]); return q; },
-        limit: async () => ({
-          data: tables[table].filter((row) => filters.every(([c, v]) => (c === "props->>ref" ? row.props?.ref === v : row[c] === v))).slice(0, 1),
-          error: null,
-        }),
+        limit: async () => {
+          await tick();
+          if (opts.noRefColumn && table === "funnel_events" && filters.some(([c]) => c === "ref")) return { data: null, error: { code: "42703", message: "column funnel_events.ref does not exist" } };
+          return { data: tables[table].filter((row) => filters.every(([c, v]) => (c === "props->>ref" ? row.props?.ref === v : row[c] === v))).slice(0, 1), error: null };
+        },
         insert: async (row: any) => {
+          await tick();
           if ((fails[table] ?? 0) > 0) { fails[table]--; return { error: { message: "insert failed" } }; }
+          if (opts.noRefColumn && table === "funnel_events" && "ref" in row) return { error: { code: "PGRST204", message: "Could not find the 'ref' column of 'funnel_events' in the schema cache" } };
+          const ref = refOf(table, row);
+          if (ref && purchase(table, row) && tables[table].some((r) => purchase(table, r) && refOf(table, r) === ref)) return { error: { code: "23505", message: "duplicate key value violates unique constraint" } };
           tables[table].push(row); return { error: null };
         },
       };
@@ -49,7 +60,7 @@ describe("server-confirmed purchase events (stripe-webhook)", () => {
     const site = db.tables.site_events[0];
     expect(site).toMatchObject({ event: "purchase_confirmed", session_id: "11111111-2222-4333-8444-555555555555", device: "mobile", path: "/valuation/:id" });
     expect(site.props).toMatchObject({ source: "stripe_webhook", mode: "live", intent: "buying", amount: 2.99, currency: "gbp", attributed: true });
-    expect(db.tables.funnel_events[0]).toEqual({ session_id: "11111111-2222-4333-8444-555555555555", step: "report_purchased", detail: "live", device: "mobile" });
+    expect(db.tables.funnel_events[0]).toEqual({ session_id: "11111111-2222-4333-8444-555555555555", step: "report_purchased", detail: "live", device: "mobile", ref: await purchaseRef(STRIPE_ID) });
   });
 
   it("is idempotent: Stripe retries and the async-payment event add nothing", async () => {
@@ -103,15 +114,76 @@ describe("server-confirmed purchase events (stripe-webhook)", () => {
     expect(a.funnel).toMatchObject({ detail: "test", device: "desktop" });
   });
 
-  it("the webhook logs on every delivery, after the purchase row, and sends the Meta Purchase only on the first", () => {
+  it("two payments started from the same page load are two purchases (per payment, not per visit)", async () => {
+    const db = fakeDb();
+    await recordPurchaseEvents(db, session(), true);
+    const second = session({ id: "cs_live_Z9y8X7w6V5u4T3s2R1q0P9o8n7M6" }); // same funnel_session, a different payment
+    expect(await recordPurchaseEvents(db, second, true)).toEqual({ funnel: "written", site: "written" });
+    expect(await recordPurchaseEvents(db, second, true)).toEqual({ funnel: "exists", site: "exists" });
+    expect(db.tables.site_events).toHaveLength(2);
+    expect(db.tables.funnel_events).toHaveLength(2);
+    expect(new Set(db.tables.funnel_events.map((r) => r.ref)).size).toBe(2);
+  });
+
+  it("deliveries arriving at the same moment still make one event each: the database's unique ref decides", async () => {
+    const db = fakeDb({ slow: true });
+    const res = await Promise.all(Array.from({ length: 6 }, () => recordPurchaseEvents(db, session(), true)));
+    expect(db.tables.site_events).toHaveLength(1);
+    expect(db.tables.funnel_events).toHaveLength(1);
+    expect(res.filter((r) => r.site === "written")).toHaveLength(1);
+    expect(res.filter((r) => r.funnel === "written")).toHaveLength(1);
+    expect(res.every((r) => r.site !== "failed" && r.funnel !== "failed")).toBe(true);
+  });
+
+  it("works before the ref column exists (function deployed ahead of the migration), still once per delivery set", async () => {
+    const db = fakeDb({ noRefColumn: true });
+    expect(await recordPurchaseEvents(db, session(), false)).toEqual({ funnel: "written", site: "written" });
+    expect(await recordPurchaseEvents(db, session(), false)).toEqual({ funnel: "exists", site: "exists" });
+    expect(db.tables.funnel_events).toEqual([{ session_id: "11111111-2222-4333-8444-555555555555", step: "report_purchased", detail: "test", device: "mobile" }]);
+  });
+
+  it("a delivery with missing logging asks Stripe to retry, only while the event is under a day old", () => {
+    const now = 1_800_000_000;
+    expect(wantsRetry({ funnel: "failed", site: "written" }, now - 60, now)).toBe(true);
+    expect(wantsRetry({ funnel: "exists", site: "failed" }, now - 60, now)).toBe(true);
+    expect(wantsRetry({ funnel: "written", site: "written" }, now - 60, now)).toBe(false);
+    expect(wantsRetry({ funnel: "exists", site: "exists" }, now - 60, now)).toBe(false);
+    expect(wantsRetry({ funnel: "failed", site: "failed" }, now - LOG_RETRY_WINDOW_S - 1, now)).toBe(false);
+    expect(wantsRetry({ funnel: "failed", site: "failed" }, undefined, now)).toBe(false);
+    expect(wantsRetry(null, now, now)).toBe(false); // not a paid report event: nothing to retry
+  });
+
+  it("the webhook: signature first, paid sessions only, unlock saved before logging, retry never before the unlock", () => {
     const src = readFileSync("supabase/functions/stripe-webhook/index.ts", "utf8");
-    expect(src).toContain("verifyStripeSignature(payload, req.headers.get(\"stripe-signature\"), secret)");
-    expect(src).toContain("if (!valuationId || obj.payment_status !== \"paid\") return;");
-    expect(src.indexOf('from("report_purchases").upsert')).toBeLessThan(src.indexOf("await logPurchased(obj, livemode, !!inserted?.length);"));
+    const sig = src.indexOf('if (!(await verifyStripeSignature(payload, req.headers.get("stripe-signature"), secret))) return json({ error: "bad signature" }, 400);');
+    expect(sig).toBeGreaterThan(0);
+    expect(sig).toBeLessThan(src.indexOf("JSON.parse(payload)"));
+    expect(src).toContain('if (!valuationId || obj.object !== "checkout.session" || obj.mode !== "payment" || obj.payment_status !== "paid") return null;');
+    // Only the two paid-session events reach grantReport, and nothing else writes the purchase events.
+    expect(src.match(/grantReport\(obj, !!event\.livemode\)/g)).toHaveLength(2);
+    expect(src.match(/recordPurchaseEvents\(/g)).toHaveLength(1);
+    const upsert = src.indexOf('from("report_purchases").upsert');
+    expect(src).toContain('{ onConflict: "stripe_session_id", ignoreDuplicates: true }');
+    expect(upsert).toBeLessThan(src.indexOf("if (error) throw error;"));
+    expect(src.indexOf("if (error) throw error;")).toBeLessThan(src.indexOf("return await logPurchased(obj, livemode, !!inserted?.length);"));
+    // Logging can't throw into the handler, and the retry answer comes only after grantReport has returned.
+    expect(src).toContain('try { res = await recordPurchaseEvents(adminClient()!, obj, livemode); } catch {');
+    expect(src).toContain('if (wantsRetry(logged, event?.created)) return json({ error: "purchase logging incomplete, retry" }, 503);');
     expect(src).toContain("if (firstDelivery && obj.metadata?.meta_consent === \"1\" && livemode)");
-    expect(src).toContain("await recordPurchaseEvents(adminClient()!, obj, livemode);");
     // The raw error object (which can carry a Stripe id or an email) is never logged.
     expect(src).not.toContain('console.error("stripe-webhook", e);');
+    // No other function, and no browser code, writes the confirmed-purchase events.
+    const shared = readFileSync("supabase/functions/_shared/purchaseEvents.ts", "utf8");
+    expect(shared).not.toMatch(/customer_details|payment_intent|\.email|\.reg\b|valuation_id/);
+  });
+
+  it("the database refuses purchase events from browsers and a second event for the same payment", () => {
+    const sql = readFileSync("drizzle/migrations/0009_purchase_events_server_only_unique.sql", "utf8");
+    expect(sql).toMatch(/on public\.site_events for insert to anon, authenticated\s+with check \(event <> 'purchase_confirmed'\)/);
+    expect(sql).toMatch(/on public\.funnel_events for insert to anon, authenticated\s+with check \(created_at > now\(\) - interval '1 minute' and step <> 'report_purchased'\)/);
+    expect(sql).toMatch(/create unique index if not exists funnel_events_purchase_ref_uidx\s+on public\.funnel_events \(ref\) where step = 'report_purchased' and ref is not null/);
+    expect(sql).toMatch(/create unique index if not exists site_events_purchase_ref_uidx\s+on public\.site_events \(\(props->>'ref'\)\) where event = 'purchase_confirmed'/);
+    expect(sql).not.toMatch(/\b(delete|truncate|update)\b\s+(from\s+)?public\./i);
   });
 });
 

@@ -20,6 +20,7 @@ import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { ConditionGauge } from "@/components/ConditionGauge";
 import { AdvertCreator } from "@/components/AdvertCreator";
+import { reportAdvert } from "@/lib/premiumPlan";
 import { WhatIfSimulator } from "@/components/WhatIfSimulator";
 import { VehicleInsights, SectionBoundary } from "@/components/VehicleInsights";
 
@@ -91,7 +92,10 @@ export default function Report() {
   // A guest opening someone else's guest report (e.g. a copied URL) gets the read-only shared view,
   // since signing up from here couldn't claim it.
   useEffect(() => {
-    if (isGuest && id && !isGuestValuation(id)) navigate(`/shared/${id}`, { replace: true });
+    // Keep the query string and hash: a payer returning from the checkout on another browser still gets the
+    // payment check (?session_id=) and the view they bought (?intent=).
+    if (isGuest && id && !isGuestValuation(id)) navigate(`/shared/${id}${location.search}${location.hash}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGuest, id, navigate]);
   const [v, setV] = useState<Valuation | null>(null);
   // Bumped to re-read the valuation, e.g. once a price-locked report has been paid for.
@@ -532,9 +536,14 @@ export default function Report() {
           );
         })();
 
+  // Keeps the page's copy of the report in step with the advert just written or saved, so the PDF includes it.
+  const onAdvert = (a: { adverts: { short: string; medium: string; full: string }; location: string; savedAt: string }) =>
+    setV((prev) => (prev ? { ...prev, report: { ...(prev.report as any), advert: a } as ValuationReport } : prev));
   const advertCreator = (
     <AdvertCreator
       guestToken={isGuest ? peekGuestToken() : null}
+      linkView={isShared}
+      onAdvert={onAdvert}
       valuationId={v.id}
       vehicle={{ make: v.make, model: v.model, year: v.year, mileage: v.mileage, registration: v.registration, mot_expiry: v.mot_expiry }}
       report={{
@@ -552,7 +561,7 @@ export default function Report() {
     const tid = toast.loading("Generating PDF…");
     try {
       ev("pdf_downloaded", { premium, intent: reportIntent });
-      if (premium) await (await import("@/lib/pdfPremium")).downloadPremiumPdf({ ...v, make: makeDisplay, model: String(v.model).replace(/\s*·\s*/g, " ") }, r, { intent: reportIntent, valuationId: v.id, movers: movers.map((m) => ({ label: m.label, pct: m.pct })), confidence: tierText(tier), advertsTotal: evidenceFromReport(r).adverts });
+      if (premium) await (await import("@/lib/pdfPremium")).downloadPremiumPdf({ ...v, make: makeDisplay, model: String(v.model).replace(/\s*·\s*/g, " ") }, r, { intent: reportIntent, valuationId: v.id, movers: movers.map((m) => ({ label: m.label, pct: m.pct })), confidence: tierText(tier), advertsTotal: evidenceFromReport(r).adverts, advert: reportAdvert(r) });
       else await (await import("@/lib/pdf")).downloadValuationPdf(v, r, { shareUrl: `${window.location.origin}/shared/${v.id}` });
       toast.success("Report downloaded successfully", { id: tid });
     } catch (err) {
@@ -642,7 +651,7 @@ export default function Report() {
             onShare={isShared ? undefined : share}
             onSelectPhoto={setActivePhoto}
             onOpenLightbox={setLightboxIndex}
-            advert={advertCreator}
+            advert={!isShared || reportPaid ? advertCreator : undefined}
             advertsTotal={evidenceFromReport(r).adverts}
             openedVia={reportPaid ? (paidVia ?? "purchase") : isAdmin ? "admin" : undefined}
             extras={<>
@@ -1386,6 +1395,7 @@ export default function Report() {
         {!valuationUnavailable && !isShared && !locked && !sellerHidden && (!isGuest || (reportPaid && !!peekGuestToken())) && (
           <div id="advert" className="scroll-mt-44">
             <AdvertCreator
+              onAdvert={onAdvert}
               guestToken={isGuest ? peekGuestToken() : null}
               valuationId={v.id}
               vehicle={{ make: v.make, model: v.model, year: v.year, mileage: v.mileage, registration: v.registration, mot_expiry: v.mot_expiry }}

@@ -31,3 +31,12 @@
 - [x] Add the consent page and preserve its return path through every sign-in method.
 - [x] Add read-only browser tools with telemetry.
 - [x] Run targeted and full tests, verify the consent flow, and commit the changes.
+
+## Commercial readiness (draft)
+- [x] Refund promise: one route (email hello@valu8.uk), same wording on pricing, terms and the paid report.
+- [x] Advert text on shared links and in the seller PDF; link viewers never rewrite it.
+- [x] Selling tips never empty; shared links keep the buying / selling switch and the view bought.
+- [x] Purchase events: browser inserts refused, unique per payment, retry when logging fails; tested with signed sample events in the draft.
+- [ ] Tony: confirm mail to hello@valu8.uk reaches an inbox you read (the address accepts mail; forwarding can't be checked from here).
+- [ ] Tony: run the Stripe test-mode checklist (Files: valu8-stripe-test-checklist.md) on the app after accepting the draft and deploying stripe-webhook and generate-advert.
+- [ ] Not exercised here: the AI writing the first advert on a shared link (needs one AI call), and a real Stripe checkout.

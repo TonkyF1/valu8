@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { AlertTriangle, ChevronDown, Download, Share2 } from "lucide-react";
 import type { ValuationReport } from "@/lib/valuation";
@@ -13,12 +14,11 @@ import { MotHistoryByYear } from "@/components/report/MotHistoryByYear";
 import { tierText, type ConfidenceTier } from "@/components/report/ConfidenceCard";
 import { cn } from "@/lib/utils";
 import { rangeReasonCopy } from "../../../supabase/functions/_shared/cheapRange";
-import { reportRef, sellerPlan } from "@/lib/premiumPlan";
-import { ADVERTS_ARE_ASKING } from "@/components/tesla/premium";
+import { DEFAULT_DOCUMENTS, DEFAULT_HIGHLIGHTS, DEFAULT_WHERE_TO_SELL, reportRef, sellerPlan, sellerTips } from "@/lib/premiumPlan";
+import { ADVERTS_ARE_ASKING, REFUND_EMAIL, refundMailto } from "@/components/tesla/premium";
 import { ev } from "@/lib/analytics";
 
-/** Shown when a seller report has no engine-written document list: the paperwork every private sale needs. */
-export const DEFAULT_DOCUMENTS = ["V5C logbook in your name", "Current MOT certificate", "Service history and receipts", "Both keys, if you have them"];
+export { DEFAULT_DOCUMENTS, DEFAULT_HIGHLIGHTS, DEFAULT_WHERE_TO_SELL };
 /** Seller view: what a buyer will spot. Only what the report holds (MOT-based watch points, strengths); nothing is made up. */
 export function buyerSpots(r: Pick<ValuationReport, "watchPoints" | "strengths">) {
   const clean = (l: unknown) => (Array.isArray(l) ? l.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : []);
@@ -122,17 +122,17 @@ export function PremiumView(props: Props) {
   const cmp = guide && asking ? compareAsking(asking, guide) : null;
   const comps = (r.comparableListings ?? []).filter((c) => c && c.price > 0).slice(0, 8);
   const photos = hasPhotos(v.photo_urls) && (r.photoInsights?.length ?? 0) > 0;
-  const showAdvert = !buying && !isShared && !!props.advert;
+  // Seller view on every surface that holds a paid report, shared links included (the payer may be on another device).
+  const showAdvert = !buying && !!props.advert;
   const latestAdv = r.motSource === "dvsa" ? r.motHistory?.[0]?.advisories?.length ?? 0 : 0;
   const vehicle = { make: v.make, model: v.model, year: v.year, mileage: v.mileage, mot_expiry: v.mot_expiry, service_notes: v.service_notes ?? null };
 
   const spots = buyerSpots(r);
   const showSpots = !buying;
   const total = typeof props.advertsTotal === "number" && props.advertsTotal > comps.length ? props.advertsTotal : null;
-  const tips = ([["What to highlight", r.recommendations?.highlights], ["Documents to have ready", r.recommendations?.documents], ["Where to sell", r.recommendations?.whereToSell]] as [string, string[] | undefined][])
-    .map(([t, l]) => [t, Array.isArray(l) ? l.filter(Boolean) : []] as [string, string[]])
-    .map(([t, l]) => (t === "Documents to have ready" && l.length === 0 ? [t, DEFAULT_DOCUMENTS] as [string, string[]] : [t, l] as [string, string[]]))
-    .filter(([, l]) => l.length > 0);
+  // The three promised selling tips. Each falls back to a general list, so none is ever missing.
+  const st = sellerTips(r);
+  const tips: [string, string[]][] = [["What to highlight", st.highlight], ["Documents to have ready", st.documents], ["Where to sell", st.whereToSell]];
 
   // "Report opened" for the funnel: once per page load, and only for a real unlock (never the free view).
   const openedVia = props.openedVia;
@@ -176,7 +176,8 @@ export function PremiumView(props: Props) {
                 <span className="rounded-full border border-[#00D6C8]/40 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5EF2E6]">Premium Report</span>
                 {v.registration && <span className="rounded bg-[#FFD500] px-2 py-0.5 text-sm font-bold tracking-wider text-[#111]">{v.registration.toUpperCase()}</span>}
               </div>
-              {!isShared && <IntentSwitch size="xs" where="report" value={intent} onChange={onIntent} />}
+              {/* Shown on shared links too: a buyer who paid and opens the link on another device still reaches the buying view. */}
+              <IntentSwitch size="xs" where="report" value={intent} onChange={onIntent} />
             </div>
             <h1 id="p-price-h" className="mt-5 text-[22px] sm:text-3xl font-light tracking-tight text-white">{title}</h1>
             <p className="mt-1 text-sm text-[#B4B4B4]">
@@ -381,10 +382,10 @@ export function PremiumView(props: Props) {
           </Section>
 
           {showAdvert && (
-            <Section id="p-advert" kicker="Ready to post" title="Your advert">
+            <Section id="p-advert" kicker="Ready to post" title={isShared ? "Advert text" : "Your advert"}>
               <details className="group rounded-2xl border border-[#00D6C8]/30 bg-[#00D6C8]/[0.04]" open={advertOpen} onToggle={(e) => setAdvertOpen((e.target as HTMLDetailsElement).open)}>
                 <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3.5 min-h-[52px]">
-                  <span className="text-sm text-white"><span className="font-medium">Write my advert</span><span className="block text-xs text-[#B4B4B4] mt-0.5">Short, medium or full text, formatted for each site</span></span>
+                  <span className="text-sm text-white"><span className="font-medium">{isShared ? "Advert text for this car" : "Write my advert"}</span><span className="block text-xs text-[#B4B4B4] mt-0.5">Short, medium or full text, formatted for each site</span></span>
                   <ChevronDown aria-hidden className="h-4 w-4 text-[#5EF2E6] transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="px-2 pb-2">{props.advert}</div>
@@ -393,6 +394,12 @@ export function PremiumView(props: Props) {
           )}
 
           {props.extras && <div className="pt-10 space-y-4">{props.extras}</div>}
+          {/* Only where someone paid for this report on this device or account: how to use the money-back promise. */}
+          {props.openedVia === "purchase" && !isShared && (
+            <p className="pt-6 text-xs leading-relaxed text-[#B4B4B4]" data-testid="premium-refund">
+              Not useful? Email <a href={refundMailto(v.registration)} className="text-[#5EF2E6] underline underline-offset-2">{REFUND_EMAIL}</a> within 14 days of buying for a full refund. Include the car's registration or the email address you paid with. <Link to="/terms#refunds" className="underline underline-offset-2">Refunds and cancellation</Link>
+            </p>
+          )}
         </div>
 
         {/* Desktop rail: sections and actions stay in view. */}

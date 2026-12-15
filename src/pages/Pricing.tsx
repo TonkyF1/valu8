@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useSeo } from "@/lib/seo";
 import { getRouteMeta } from "@/data/routeMeta";
-import { AFTER_PAY, DIGITAL_CONSENT, MONEY_BACK, PREMIUM_INCLUDES, PREMIUM_INCLUDES_BUYING, PREMIUM_NAME } from "@/components/tesla/premium";
+import { AFTER_PAY, DIGITAL_CONSENT, MONEY_BACK, PREMIUM_INCLUDES, PREMIUM_INCLUDES_BUYING, PREMIUM_NAME, REFUND_HOW, REFUND_TIMING } from "@/components/tesla/premium";
 
 const FREE = [
   "Instant valuation from your reg and mileage",
@@ -22,7 +22,7 @@ const FAQ = [
   { q: `What does the ${PREMIUM_NAME} cost?`, a: "£2.99 one-off for that car. No subscription. Pay by card, Apple Pay or Google Pay." },
   { q: "What do I get straight after paying?", a: `${AFTER_PAY} It covers the one car you valued, in a buying or a selling view, and you can download it as a PDF.` },
   { q: "Are the comparable adverts sold prices?", a: "No. They are asking prices from UK adverts, and the report says so. Where we have no close adverts for a car, the report tells you instead of filling the gap." },
-  { q: "Can I get a refund?", a: MONEY_BACK },
+  { q: "Can I get a refund?", a: `Yes. ${REFUND_HOW} ${REFUND_TIMING}` },
   { q: "How accurate is it?", a: "It's an estimate. We publish how we measure accuracy on the Accuracy page." },
 ];
 

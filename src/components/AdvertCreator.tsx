@@ -22,6 +22,13 @@ interface Props {
   initialAdvert?: { adverts: Adverts; location?: string } | null;
   /** Paid guest: generate from the stored valuation with this token; the server saves the advert. */
   guestToken?: string | null;
+  /**
+   * Someone holding the link to a paid report (the payer on another device, or a shared link). They get the advert
+   * kept with the report, or have the first one written from the stored valuation. They can't rewrite or save it.
+   */
+  linkView?: boolean;
+  /** Called whenever the advert kept with the report changes, so the page (and its PDF) has the latest text. */
+  onAdvert?: (a: { adverts: Adverts; location: string; savedAt: string }) => void;
 }
 
 const LENGTHS: { key: Length; label: string; sub: string }[] = [
@@ -30,8 +37,10 @@ const LENGTHS: { key: Length; label: string; sub: string }[] = [
   { key: "full", label: "Full", sub: "Detailed listing sites" },
 ];
 
-export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, guestToken }: Props) {
-  const isGuest = !!guestToken;
+export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, guestToken, linkView, onAdvert }: Props) {
+  const isGuest = !!guestToken && !linkView;
+  /** The server keeps the advert on the valuation (no account here to save it from the browser). */
+  const serverKeeps = isGuest || !!linkView;
   const { user } = useAuth();
   const [open, setOpen] = useState(!!initialAdvert);
   const [loading, setLoading] = useState(false);
@@ -55,7 +64,8 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
     try {
 
       const { data, error } = await supabase.functions.invoke("generate-advert", {
-        body: isGuest ? { valuationId, guestToken, location: location.trim() || undefined } : {
+        body: linkView ? { valuationId, linkView: true, location: location.trim() || undefined }
+          : isGuest ? { valuationId, guestToken, location: location.trim() || undefined } : {
           make: vehicle.make,
           model: vehicle.model,
           year: vehicle.year,
@@ -75,10 +85,19 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
 
       if (error) throw error;
       if ((data as any)?.error) throw new Error((data as any).error);
-      setAdverts((data as any).advert as Adverts);
+      const next = (data as any).advert as Adverts;
+      setAdverts(next);
       setEdited({});
       setOpen(true);
-      toast.success("Advert generated");
+      if (typeof (data as any).location === "string" && (data as any).location) setLocation((data as any).location);
+      if (serverKeeps) {
+        onAdvert?.({ adverts: next, location: (data as any).location ?? location, savedAt: new Date().toISOString() });
+        toast.success((data as any).saved && linkView ? "Advert ready" : "Advert generated");
+      } else {
+        // Signed-in owner: keep it with the valuation straight away, so the PDF and any shared link have it too.
+        const kept = await persist(next);
+        toast.success(kept ? "Advert generated and saved" : "Advert generated", kept ? undefined : { description: "It couldn't be saved to the valuation. Press Save advert to try again." });
+      }
     } catch (e: any) {
       toast.error(e?.message || "Failed to generate advert");
     } finally {
@@ -112,16 +131,26 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
     URL.revokeObjectURL(url);
   };
 
+  /** Signed-in owner only: write the advert onto their valuation (RLS allows the owner). */
+  const persist = async (texts: Adverts): Promise<boolean> => {
+    try {
+      const { data: row, error: readErr } = await supabase.from("valuations").select("report").eq("id", valuationId).maybeSingle();
+      if (readErr || !row) return false;
+      const kept = { adverts: texts, location, savedAt: new Date().toISOString() };
+      const { error } = await supabase.from("valuations").update({ report: { ...((row.report as any) || {}), advert: kept } }).eq("id", valuationId);
+      if (error) return false;
+      onAdvert?.(kept);
+      return true;
+    } catch { return false; }
+  };
+
   const save = async () => {
     if (!adverts) return;
     setSaving(true);
     const merged: Adverts = { ...adverts, ...edited };
-    const { data: row } = await supabase.from("valuations").select("report").eq("id", valuationId).maybeSingle();
-    const report = (row?.report as any) || {};
-    const newReport = { ...report, advert: { adverts: merged, location, savedAt: new Date().toISOString() } };
-    const { error } = await supabase.from("valuations").update({ report: newReport }).eq("id", valuationId);
+    const ok = await persist(merged);
     setSaving(false);
-    if (error) toast.error("Could not save advert");
+    if (!ok) toast.error("Could not save advert");
     else { setAdverts(merged); setEdited({}); toast.success("Advert saved to valuation"); }
   };
 
@@ -131,9 +160,11 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
         <div className="mx-auto h-12 w-12 rounded-2xl bg-primary/15 text-primary grid place-items-center mb-3">
           <Sparkles className="h-5 w-5" />
         </div>
-        <h2 className="text-lg font-semibold mb-1.5">Ready to sell?</h2>
+        <h2 className="text-lg font-semibold mb-1.5">{linkView ? "Advert text" : "Ready to sell?"}</h2>
         <p className="text-sm text-muted-foreground max-w-md mx-auto mb-4">
-          Generate a polished, ready-to-post advert for AutoTrader, Facebook Marketplace and other UK advert sites using your valuation data.
+          {linkView
+            ? "This report comes with ready-to-post advert text, written from the car's details in this valuation. It hasn't been written yet."
+            : "Generate a polished, ready-to-post advert for AutoTrader, Facebook Marketplace and other UK advert sites using your valuation data."}
         </p>
         <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto mb-3">
           <input
@@ -145,7 +176,7 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
           />
         </div>
         <Button variant="hero" size="lg" onClick={generate} disabled={loading} className="w-full sm:w-auto">
-          {loading ? <><RefreshCw className="h-4 w-4 animate-spin" /> Generating...</> : <>Write my advert</>}
+          {loading ? <><RefreshCw className="h-4 w-4 animate-spin" /> Generating...</> : <>{linkView ? "Write the advert" : "Write my advert"}</>}
         </Button>
       </section>
     );
@@ -195,11 +226,13 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
       <div className="flex flex-wrap gap-2 mt-3">
         <Button variant="premium" size="sm" onClick={copy}><Copy className="h-4 w-4" />Copy</Button>
         <Button variant="ghost" size="sm" onClick={download}><Download className="h-4 w-4" />Download .txt</Button>
-        <Button variant="ghost" size="sm" onClick={generate} disabled={loading}>
-          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />Regenerate
-        </Button>
+        {!linkView && (
+          <Button variant="ghost" size="sm" onClick={generate} disabled={loading}>
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />Regenerate
+          </Button>
+        )}
         <div className="flex-1" />
-        {isGuest ? (
+        {serverKeeps ? (
           <span className="self-center text-xs text-muted-foreground">Kept with this report. Copy it to keep your edits.</span>
         ) : (
           <Button variant="hero" size="sm" onClick={save} disabled={saving || !adverts}>
@@ -223,7 +256,7 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
       </div>
       <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1.5">
         <Check className="h-3 w-3 text-primary" />
-        {isGuest ? "Edit freely. Your changes are kept while you switch tabs, so copy or download the version you want." : "Edit freely. Your changes are kept when you switch tabs and saved with the valuation when you press Save."}
+        {serverKeeps ? "Edit freely. Your changes are kept while you switch tabs, so copy or download the version you want." : "Edit freely. Your changes are kept when you switch tabs and saved with the valuation when you press Save."}
       </p>
     </section>
   );

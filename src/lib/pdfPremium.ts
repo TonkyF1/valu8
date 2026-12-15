@@ -4,13 +4,11 @@ import type { Intent } from "@/lib/intent";
 import { askingFor } from "@/lib/intent";
 import { normaliseReportPricing, displayPrivateRange } from "@/lib/askingPrice";
 import { buyerGuide, compareAsking, diffLine, VERDICT_COPY, buyerChecks } from "@/lib/buyerGuide";
-import { reportRef, sellerPlan } from "@/lib/premiumPlan";
+import { reportRef, sellerPlan, sellerTips, type AdvertTexts } from "@/lib/premiumPlan";
 import { ADVERTS_ARE_ASKING } from "@/components/tesla/premium";
 import { analyseMileage, estimateUlez, estimateVed, summariseAdvisoryCosts } from "../../supabase/functions/_shared/insights";
 
 interface VehicleInfo { id?: string; make: string; model: string; year: number; mileage: number; registration: string | null; created_at: string; photo_urls?: string[] }
-/** Same fallback list as the online report (PremiumView DEFAULT_DOCUMENTS). */
-const SELLER_DOCUMENTS = ["V5C logbook in your name", "Current MOT certificate", "Service history and receipts", "Both keys, if you have them"];
 type RGB = [number, number, number];
 const INK: RGB = [17, 17, 17];
 const NIGHT: RGB = [11, 11, 11];
@@ -50,6 +48,8 @@ export interface PremiumPdfOpts {
   confidence?: string | null;
   /** How many UK adverts the price was worked out from (the PDF lists only the closest few). */
   advertsTotal?: number | null;
+  /** The advert text kept with the report (seller view). Null when none has been written yet. */
+  advert?: AdvertTexts | null;
   issuedAt?: Date;
 }
 
@@ -59,6 +59,7 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
   const p = normaliseReportPricing(r);
   const range = displayPrivateRange(r);
   const plan = sellerPlan(r);
+  const tips = sellerTips(r);
   const asking = buying ? askingFor(opts.valuationId) : null;
   const guide = buying ? buyerGuide({ privateSale: p.privateSale, privateLow: p.privateLow, privateHigh: p.privateHigh, tradeIn: p.tradeIn, retail: p.retail }, asking) : null;
   const cmp = guide && asking ? compareAsking(asking, guide) : null;
@@ -187,7 +188,7 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
         font("normal", 8.5, MUTED); const l = doc.splitTextToSize(it.text, cw - 110); doc.text(l, m, y);
         font("bold", 8.5); doc.text(it.band ? `${gbp(it.band.low)} – ${gbp(it.band.high)}` : "-", W - m, y, { align: "right" }); y += l.length * 11 + 3;
       }
-    }
+    } else { y += 6; y = para("The latest MOT has no advisories, so there are no repair costs to estimate.", y, cw, 9, MUTED); }
   } else y = para(r.motNotice || "No MOT records yet (cars under 3 years old have none).", y);
   y += 12;
 
@@ -225,9 +226,28 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
   y = head(buying ? "Before you buy" : "Before you sell", y);
   const list = buying
     ? [...buyerChecks(r.watchPoints), "Check the V5C logbook matches the seller and the car.", "Check the service history supports the mileage on the MOT record.", "Check for outstanding safety recalls on GOV.UK."]
-    : [...(r.watchPoints ?? []).slice(0, 3).map((w) => `A buyer will spot: ${w}`), ...(r.recommendations?.highlights ?? []).slice(0, 3).map((h) => `Highlight: ${h}`),
-      ...((r.recommendations?.documents ?? []).length ? r.recommendations!.documents : SELLER_DOCUMENTS).slice(0, 4).map((d) => `Have ready: ${d}`)];
+    : [...(r.watchPoints ?? []).filter(Boolean).slice(0, 3).map((w) => `A buyer will spot: ${w}`), ...tips.highlight.slice(0, 3).map((h) => `Highlight: ${h}`),
+      ...tips.documents.slice(0, 4).map((d) => `Have ready: ${d}`)];
+  // "Where to sell" stays in the online report only (an existing rule keeps marketplace names out of the PDF).
   for (const b of list.slice(0, 12)) { y = need(y, 14); y = para(`•  ${b}`, y, cw, 9.5); }
+
+  // Seller view: the advert text kept with the report, exactly as written. Never composed here.
+  if (!buying) {
+    const text = opts.advert ? (opts.advert.medium || opts.advert.full || opts.advert.short) : "";
+    y = need(y + 12, 90);
+    y = head("Your advert text", y);
+    if (text) {
+      for (const block of text.split(/\n+/).map((b) => b.trim()).filter(Boolean)) {
+        font("normal", 9.5);
+        for (const line of doc.splitTextToSize(block, cw) as string[]) { y = need(y, 14); font("normal", 9.5); doc.text(line, m, y); y += 13; }
+        y += 5;
+      }
+      y = need(y, 16);
+      y = para("Check every detail before you post it. Shorter and longer versions are in your online report.", y, cw, 8, MUTED);
+    } else {
+      y = para("Not written yet. Open the Advert section of your online report to have it written from this valuation, then download this PDF again to include it.", y, cw, 9, MUTED);
+    }
+  }
 
   // Footer on every page
   const n = doc.getNumberOfPages();

@@ -46,3 +46,56 @@ export function advertRequestFromValuation(row: any, location?: unknown): Advert
     highlights: strList(rec.highlights, 8, 120),
   };
 }
+
+/** The advert already kept on a valuation (report.advert), or null when none has been written. */
+export function savedAdvert(report: any): { adverts: { short: string; medium: string; full: string }; location: string; savedAt?: string } | null {
+  const a = report?.advert?.adverts;
+  if (!a || typeof a !== "object") return null;
+  const adverts = { short: str2(a.short), medium: str2(a.medium), full: str2(a.full) };
+  if (!adverts.short && !adverts.medium && !adverts.full) return null;
+  return { adverts, location: typeof report.advert.location === "string" ? report.advert.location : "", savedAt: typeof report.advert.savedAt === "string" ? report.advert.savedAt : undefined };
+}
+const str2 = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 6000) : "");
+
+/**
+ * Who may have an advert written for a valuation without a signed-in account.
+ *  - owner: the guest who made it (token matches) and has the paid report: write and rewrite, within the daily cap.
+ *  - link:  anyone holding the link to a paid report (a paying guest on another device, or a shared link): gets the
+ *           advert already kept with the report, or has the first one written. Never rewrites an existing advert.
+ */
+export function advertAccess(o: { guestOwner: boolean; paid: boolean; hasSaved: boolean }): "owner" | "link_saved" | "link_first" | "not_paid" {
+  if (!o.paid) return "not_paid";
+  if (o.guestOwner) return "owner";
+  return o.hasSaved ? "link_saved" : "link_first";
+}
+
+/** A real 1-10 condition score with a label. Anything else means the photos were never assessed. */
+export function conditionKnown(body: Pick<AdvertRequest, "conditionScore" | "conditionLabel">): boolean {
+  const n = Number(body.conditionScore);
+  const label = String(body.conditionLabel ?? "").trim();
+  return Number.isFinite(n) && n >= 1 && n <= 10 && !!label && !/^not scored$/i.test(label);
+}
+
+/** The vehicle facts handed to the advert writer. Only what the valuation holds; missing facts are named as missing. */
+export function advertUserText(body: AdvertRequest): string {
+  const list = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : []);
+  const strengths = list(body.strengths), highlights = list(body.highlights);
+  const analysis = String(body.honestAnalysis ?? "").trim();
+  return `Vehicle:
+- ${body.year} ${body.make} ${body.model}
+- Mileage: ${Math.round(Number(body.mileage) || 0).toLocaleString("en-GB")} miles
+- Registration: ${body.registration || "not provided"}
+- MOT expiry: ${body.motExpiry || "not provided"}
+- Location: ${body.location || "not provided"}
+- Asking price: £${Math.round(Number(body.price)).toLocaleString("en-GB")}
+- Condition: ${conditionKnown(body) ? `${body.conditionLabel} (${body.conditionScore}/10)` : "not assessed (no photos were checked). Do not describe or rate the car's condition."}
+
+Valu8 honest analysis:
+${analysis || "none provided"}
+
+Key strengths:
+${strengths.length ? strengths.map((s) => `- ${s}`).join("\n") : "- none provided. Do not invent any."}
+${highlights.length ? `\nFeatures to highlight:\n${highlights.map((s) => `- ${s}`).join("\n")}` : ""}
+
+Generate the three advert versions now. Call valu8_advert.`;
+}

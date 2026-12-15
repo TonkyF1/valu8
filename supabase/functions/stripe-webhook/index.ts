@@ -5,7 +5,7 @@
 import { adminClient, json, premiumEnforced } from "../_shared/guard.ts";
 import { stripe, verifyStripeSignature } from "../_shared/stripe.ts";
 import { sendMetaPurchase } from "../_shared/metaCapi.ts";
-import { recordPurchaseEvents } from "../_shared/purchaseEvents.ts";
+import { recordPurchaseEvents, wantsRetry, type PurchaseLogResult } from "../_shared/purchaseEvents.ts";
 
 const ACTIVE = new Set(["active", "trialing"]);
 
@@ -15,10 +15,15 @@ async function setPremium(userId: string, on: boolean) {
   await adminClient()!.from("profiles").update({ is_premium: on, plan: on ? "premium" : "free" }).eq("user_id", userId);
 }
 
-/** One-off £2.99 Full Report (Embedded Checkout). Idempotent on stripe_session_id. */
-async function grantReport(obj: any, livemode: boolean) {
+/**
+ * One-off £2.99 Full Report (Embedded Checkout). Idempotent on stripe_session_id (unique in the database), so two
+ * deliveries at once still make one purchase. Returns the purchase-event result, or null when nothing was paid.
+ */
+async function grantReport(obj: any, livemode: boolean): Promise<PurchaseLogResult | null> {
   const valuationId = obj.metadata?.valuation_id || obj.client_reference_id;
-  if (!valuationId || obj.payment_status !== "paid") return;
+  // Only a checkout session Stripe reports as paid. "unpaid" (async method still pending) and
+  // "no_payment_required" never unlock or count.
+  if (!valuationId || obj.object !== "checkout.session" || obj.mode !== "payment" || obj.payment_status !== "paid") return null;
   const { data: inserted, error } = await adminClient()!.from("report_purchases").upsert({
     valuation_id: valuationId,
     registration: obj.metadata?.reg ?? null,
@@ -31,16 +36,18 @@ async function grantReport(obj: any, livemode: boolean) {
     status: "paid",
     livemode,
   }, { onConflict: "stripe_session_id", ignoreDuplicates: true }).select("id");
+  // The unlock failed to save: answer 500 so Stripe delivers again.
   if (error) throw error;
-  // Every delivery: the confirmed-purchase events check for themselves first, so a retry adds nothing and a
-  // delivery whose logging failed is finished by the next one. Only the first delivery (the one that inserted
-  // the purchase row) sends the consented Meta Purchase.
-  await logPurchased(obj, livemode, !!inserted?.length);
+  // From here the report is unlocked. Every delivery runs the logging: the events are unique per payment, so a
+  // retry adds nothing and finishes a delivery whose logging failed. Only the first delivery (the one that
+  // inserted the purchase row) sends the consented Meta Purchase.
+  return await logPurchased(obj, livemode, !!inserted?.length);
 }
 
 /** Server-confirmed purchase events + consented Meta Purchase. Best effort: never fails the webhook. */
-async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean) {
-  await recordPurchaseEvents(adminClient()!, obj, livemode);
+async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean): Promise<PurchaseLogResult> {
+  let res: PurchaseLogResult = { funnel: "failed", site: "failed" };
+  try { res = await recordPurchaseEvents(adminClient()!, obj, livemode); } catch { /* keep "failed": never fail the webhook */ }
   if (firstDelivery && obj.metadata?.meta_consent === "1" && livemode) {
     await sendMetaPurchase({
       eventId: String(obj.id),
@@ -50,6 +57,7 @@ async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean)
       sourceUrl: `https://valu8.uk/valuation/${obj.metadata?.valuation_id ?? ""}`,
     });
   }
+  return res;
 }
 
 async function userForCustomer(customer: string): Promise<string | null> {
@@ -64,14 +72,15 @@ Deno.serve(async (req) => {
   if (!(await verifyStripeSignature(payload, req.headers.get("stripe-signature"), secret))) return json({ error: "bad signature" }, 400);
   const event = JSON.parse(payload);
   const obj = event?.data?.object ?? {};
+  let logged: PurchaseLogResult | null = null;
   try {
     const db = adminClient()!;
     switch (event.type) {
       case "checkout.session.async_payment_succeeded":
-        if (obj.metadata?.kind === "full_report") await grantReport(obj, !!event.livemode);
+        if (obj.metadata?.kind === "full_report") logged = await grantReport(obj, !!event.livemode);
         break;
       case "checkout.session.completed": {
-        if (obj.metadata?.kind === "full_report") { await grantReport(obj, !!event.livemode); break; }
+        if (obj.metadata?.kind === "full_report") { logged = await grantReport(obj, !!event.livemode); break; }
         const userId = obj.client_reference_id || obj.metadata?.user_id;
         if (!userId) break;
         let status = obj.mode === "payment" ? "active" : "incomplete";
@@ -98,6 +107,9 @@ Deno.serve(async (req) => {
         break;
       }
     }
+    // The report is already unlocked. If a purchase event could not be written, ask Stripe to deliver again
+    // (first day only); the retry writes just what is missing.
+    if (wantsRetry(logged, event?.created)) return json({ error: "purchase logging incomplete, retry" }, 503);
     return json({ received: true });
   } catch (e) {
     // Message only: the raw error object can carry a Stripe id or a customer email.
