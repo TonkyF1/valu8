@@ -1,15 +1,16 @@
 // Valu8 — Generates ready-to-post car adverts using Lovable AI.
-// Signed-in callers: as before (JWT user). Without an account, only for a valuation whose £2.99 report is
+// Signed-in callers (JWT user): only for their own valuation, and only once its report is paid for while the
+// report paywall is on (same switch as create-checkout-session); admins for any valuation. Without an account, only for a valuation whose £2.99 report is
 // unlocked (paid purchase or redeemed referral):
 //  - the guest who made it (guest token hash) can write and rewrite the advert, capped per valuation per day;
 //  - anyone else holding the link to that paid report (the payer on another device, or a shared link) gets the
 //    advert already kept with the report, or has the first one written. They can never rewrite it.
 // Both build the prompt from the stored valuation, never from client-sent figures, and keep the result on the
 // valuation so every later view (and the PDF) has it.
-import { adminClient, checkLimit, corsHeaders, guard, json } from "../_shared/guard.ts";
+import { adminClient, checkLimit, corsHeaders, guard, isAdminUser, json, premiumEnforced } from "../_shared/guard.ts";
 import { capturePosthogAiGeneration } from "../_shared/posthog.ts";
 import { guestOwns, reportEntitlement, UUID_RE } from "../_shared/entitlement.ts";
-import { advertAccess, advertRequestFromValuation, advertUserText, cleanLocation, savedAdvert, type AdvertRequest } from "../_shared/advertRequest.ts";
+import { accountAdvertAllowed, advertAccess, advertRequestFromValuation, advertUserText, cleanLocation, savedAdvert, type AdvertRequest } from "../_shared/advertRequest.ts";
 
 const GUEST_ADVERTS_PER_VALUATION_PER_DAY = 5;
 /** Link viewers only ever trigger the first advert; this caps retries if writing or saving it keeps failing. */
@@ -58,6 +59,22 @@ Deno.serve(async (req) => {
     let body: AdvertRequest;
     let guestValuation: { id: string; report: any; firstOnly: boolean } | null = null;
     if (g.userId && raw?.linkView !== true) {
+      // Checked before anything is sent to the AI: own valuation, and paid for while the report paywall is on.
+      const valuationId = String(raw?.valuationId ?? "");
+      if (!UUID_RE.test(valuationId)) return json({ error: "Please refresh the page and try again.", code: "valuation_required" }, 400);
+      const db = adminClient();
+      if (!db) return json({ error: "Service unavailable" }, 503);
+      const { data: own } = await db.from("valuations").select("id, user_id").eq("id", valuationId).maybeSingle();
+      if (!own) return json({ error: "Valuation not found." }, 404);
+      const isOwner = (own as any).user_id === g.userId;
+      const paywallOn = premiumEnforced() || (Deno.env.get("REPORT_CHECKOUT_ENABLED") ?? "true").toLowerCase() === "true";
+      const paid = isOwner && paywallOn ? (await reportEntitlement(db, valuationId)).paid : false;
+      const isAdmin = (isOwner && (paid || !paywallOn)) ? false : await isAdminUser(g.userId);
+      if (!accountAdvertAllowed({ isOwner, isAdmin, paid, paywallOn })) {
+        return isOwner
+          ? json({ error: "The advert comes with the full report.", code: "not_paid" }, 402)
+          : json({ error: "Not your valuation." }, 403);
+      }
       body = raw as AdvertRequest;
     } else {
       // No-account path (and a signed-in viewer of someone else's shared link): the report must be paid for.
@@ -81,7 +98,8 @@ Deno.serve(async (req) => {
       if (!(await checkLimit(key, 86400, cap))) {
         return json({ error: "You've made a few adverts for this car today. Edit the last one, or try again tomorrow." }, 429);
       }
-      const built = advertRequestFromValuation(row, raw?.location);
+      // A link viewer never sets the location: only the owner's own words go into an advert kept with the report.
+      const built = advertRequestFromValuation(row, access === "owner" ? raw?.location : undefined);
       if (!built) return json({ error: "This valuation doesn't have enough detail for an advert." }, 400);
       body = built;
       guestValuation = { id: valuationId, report: (row as any).report ?? {}, firstOnly: access === "link_first" };
@@ -148,7 +166,7 @@ Deno.serve(async (req) => {
       // The owning guest's valuation has no user; a link viewer's first advert may belong to an account's valuation,
       // and is only kept when none has been saved in the meantime.
       const db = adminClient()!;
-      const kept = { adverts: { short: String(advert.short ?? ""), medium: String(advert.medium ?? ""), full: String(advert.full ?? "") }, location: cleanLocation(raw?.location) ?? "", savedAt: new Date().toISOString() };
+      const kept = { adverts: { short: String(advert.short ?? ""), medium: String(advert.medium ?? ""), full: String(advert.full ?? "") }, location: guestValuation.firstOnly ? "" : cleanLocation(raw?.location) ?? "", savedAt: new Date().toISOString() };
       if (guestValuation.firstOnly) {
         const { data: now } = await db.from("valuations").select("report").eq("id", guestValuation.id).maybeSingle();
         const already = savedAdvert((now as any)?.report);

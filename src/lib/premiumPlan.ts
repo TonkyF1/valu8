@@ -22,7 +22,7 @@ export const DEFAULT_DOCUMENTS = ["V5C logbook in your name", "Current MOT certi
 export const DEFAULT_WHERE_TO_SELL = [
   "A private sale through an online car advert usually gets the most, and takes the most effort",
   "A part-exchange at a dealer is quickest and usually pays the least",
-  "An online car-buying service is fast and usually pays between the two",
+  "An online car-buying service is fast: compare its offer with a part-exchange quote before you accept",
 ];
 /** Shown when the report has nothing car-specific to highlight: what buyers ask first. Prompts, not claims about this car. */
 export const DEFAULT_HIGHLIGHTS = [

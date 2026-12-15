@@ -38,5 +38,9 @@
 - [x] Selling tips never empty; shared links keep the buying / selling switch and the view bought.
 - [x] Purchase events: browser inserts refused, unique per payment, retry when logging fails; tested with signed sample events in the draft.
 - [ ] Tony: confirm mail to hello@valu8.uk reaches an inbox you read (the address accepts mail; forwarding can't be checked from here).
-- [ ] Tony: run the Stripe test-mode checklist (Files: valu8-stripe-test-checklist.md) on the app after accepting the draft and deploying stripe-webhook and generate-advert.
+- [ ] Tony: run the Stripe test-mode checklist (Files: valu8-stripe-test-checklist_v2.md) on the app after accepting the draft and deploying stripe-webhook and generate-advert.
 - [ ] Not exercised here: the AI writing the first advert on a shared link (needs one AI call), and a real Stripe checkout.
+- [x] Final independent review of the committed diff: migration 0009 applied, purchase idempotency, advert access paths, report/PDF copy, full check runs.
+- [x] Review fixes: signed-in advert writing needs own + paid valuation; link viewers can't set a location; Meta call can't stall the payment handler.
+- [ ] Tony: when going live, deploy generate-advert and publish the site together (the old page sends no valuation id and would be asked to refresh).
+- [ ] Pre-existing, not touched: supabase/functions/guest-valuations.test.ts has 3 failing bun tests; the generated mcp/index.ts fails a strict deno check.

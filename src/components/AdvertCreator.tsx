@@ -64,8 +64,9 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
     try {
 
       const { data, error } = await supabase.functions.invoke("generate-advert", {
-        body: linkView ? { valuationId, linkView: true, location: location.trim() || undefined }
+        body: linkView ? { valuationId, linkView: true }
           : isGuest ? { valuationId, guestToken, location: location.trim() || undefined } : {
+          valuationId,
           make: vehicle.make,
           model: vehicle.model,
           year: vehicle.year,
@@ -166,7 +167,8 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
             ? "This report comes with ready-to-post advert text, written from the car's details in this valuation. It hasn't been written yet."
             : "Generate a polished, ready-to-post advert for AutoTrader, Facebook Marketplace and other UK advert sites using your valuation data."}
         </p>
-        <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto mb-3">
+        {/* Only the owner adds a location: a link viewer can't put words into the advert kept with the report. */}
+        {!linkView && <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto mb-3">
           <input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
@@ -174,7 +176,7 @@ export function AdvertCreator({ valuationId, vehicle, report, initialAdvert, gue
             aria-label="Your location (optional)"
             className="flex-1 h-11 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
-        </div>
+        </div>}
         <Button variant="hero" size="lg" onClick={generate} disabled={loading} className="w-full sm:w-auto">
           {loading ? <><RefreshCw className="h-4 w-4 animate-spin" /> Generating...</> : <>{linkView ? "Write the advert" : "Write my advert"}</>}
         </Button>

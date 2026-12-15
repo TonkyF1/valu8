@@ -9,7 +9,7 @@ import { MONEY_BACK, PREMIUM_INCLUDES, REFUND_EMAIL, REFUND_HOW, REFUND_TIMING, 
 import { DEFAULT_DOCUMENTS, DEFAULT_HIGHLIGHTS, DEFAULT_WHERE_TO_SELL, reportAdvert, sellerTips } from "@/lib/premiumPlan";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { downloadPremiumPdf } from "@/lib/pdfPremium";
-import { advertAccess, advertUserText, conditionKnown, savedAdvert, type AdvertRequest } from "../../supabase/functions/_shared/advertRequest";
+import { accountAdvertAllowed, advertAccess, advertUserText, conditionKnown, savedAdvert, type AdvertRequest } from "../../supabase/functions/_shared/advertRequest";
 import type { ValuationReport } from "@/lib/valuation";
 
 const invoke = vi.fn();
@@ -144,7 +144,8 @@ describe("advert text: on every paid seller surface, never made up", () => {
     render(<AdvertCreator {...props} linkView guestToken={"a".repeat(64)} onAdvert={onAdvert} />);
     fireEvent.click(screen.getByRole("button", { name: "Write the advert" }));
     await waitFor(() => expect(onAdvert).toHaveBeenCalled());
-    expect(invoke).toHaveBeenCalledWith("generate-advert", { body: { valuationId: car.id, linkView: true, location: undefined } });
+    expect(invoke).toHaveBeenCalledWith("generate-advert", { body: { valuationId: car.id, linkView: true } });
+    expect(screen.queryByLabelText("Your location (optional)")).toBeNull();
     expect(onAdvert.mock.calls[0][0].adverts).toEqual(ADVERTS);
     expect((screen.getByLabelText("Advert text") as HTMLTextAreaElement).value).toBe(ADVERTS.medium);
   });
@@ -156,11 +157,40 @@ describe("advert text: on every paid seller surface, never made up", () => {
     expect(advertAccess({ guestOwner: false, paid: true, hasSaved: true })).toBe("link_saved");
     expect(advertAccess({ guestOwner: false, paid: true, hasSaved: false })).toBe("link_first");
     const fn = readFileSync("supabase/functions/generate-advert/index.ts", "utf8");
-    expect(fn.indexOf('if (access === "not_paid") return json(')).toBeLessThan(fn.indexOf("advertRequestFromValuation(row, raw?.location)"));
+    expect(fn.indexOf('if (access === "not_paid") return json(')).toBeLessThan(fn.indexOf("advertRequestFromValuation(row, access"));
     expect(fn.indexOf('if (access === "link_saved") return json(')).toBeLessThan(fn.indexOf("const aiStart = Date.now();"));
     expect(fn).toContain("if (already) return json({ advert: already.adverts, location: already.location, saved: true });");
     // The no-account paths never take figures from the browser.
-    expect(fn).toContain("const built = advertRequestFromValuation(row, raw?.location);");
+    expect(fn).toContain("const built = advertRequestFromValuation(row, access");
+  });
+
+  it("signed-in callers: own valuation only, paid while the paywall is on; admins anywhere; checked before the AI call", () => {
+    const on = { paywallOn: true, isAdmin: false };
+    expect(accountAdvertAllowed({ ...on, isOwner: true, paid: true })).toBe(true);
+    expect(accountAdvertAllowed({ ...on, isOwner: true, paid: false })).toBe(false);
+    expect(accountAdvertAllowed({ ...on, isOwner: false, paid: true })).toBe(false);
+    expect(accountAdvertAllowed({ isOwner: true, paid: false, isAdmin: false, paywallOn: false })).toBe(true);
+    expect(accountAdvertAllowed({ isOwner: false, paid: false, isAdmin: false, paywallOn: false })).toBe(false);
+    expect(accountAdvertAllowed({ isOwner: false, paid: false, isAdmin: true, paywallOn: true })).toBe(true);
+    const fn = readFileSync("supabase/functions/generate-advert/index.ts", "utf8");
+    const ai = fn.indexOf("const aiStart = Date.now();");
+    expect(fn.indexOf("if (!accountAdvertAllowed({ isOwner, isAdmin, paid, paywallOn })) {")).toBeGreaterThan(0);
+    expect(fn.indexOf("if (!accountAdvertAllowed({ isOwner, isAdmin, paid, paywallOn })) {")).toBeLessThan(ai);
+    // Every path to the AI passes one of the two access checks: there is exactly one AI call, after both.
+    expect(fn.match(/await fetch\(/g)).toHaveLength(1);
+    expect(fn.indexOf('if (access === "not_paid")')).toBeLessThan(ai);
+    // A link viewer's words never reach the kept advert.
+    expect(fn).toContain('advertRequestFromValuation(row, access === "owner" ? raw?.location : undefined)');
+    expect(fn).toContain('location: guestValuation.firstOnly ? "" : cleanLocation(raw?.location) ?? ""');
+    // The signed-in page sends the valuation it is writing for.
+    expect(readFileSync("src/components/AdvertCreator.tsx", "utf8")).toMatch(/: \{\n\s+valuationId,\n\s+make: vehicle\.make,/);
+  });
+
+  it("an advertising failure can't fail or stall the payment handler", () => {
+    const wh = readFileSync("supabase/functions/stripe-webhook/index.ts", "utf8");
+    expect(wh).toContain("} catch { /* advertising only: never fails the webhook */ }");
+    expect(wh.indexOf('from("report_purchases").upsert')).toBeLessThan(wh.indexOf("await sendMetaPurchase({"));
+    expect(readFileSync("supabase/functions/_shared/metaCapi.ts", "utf8")).toContain("signal: AbortSignal.timeout(5000),");
   });
 
   it("reads back only a real kept advert", () => {

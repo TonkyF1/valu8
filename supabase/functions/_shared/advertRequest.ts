@@ -69,6 +69,16 @@ export function advertAccess(o: { guestOwner: boolean; paid: boolean; hasSaved: 
   return o.hasSaved ? "link_saved" : "link_first";
 }
 
+/**
+ * A signed-in caller may have an advert written only for their own valuation, and only once its report is paid
+ * for (or while the report paywall is off). Admins may for any valuation, as on the report page.
+ */
+export function accountAdvertAllowed(o: { isOwner: boolean; isAdmin: boolean; paid: boolean; paywallOn: boolean }): boolean {
+  if (o.isAdmin) return true;
+  if (!o.isOwner) return false;
+  return o.paid || !o.paywallOn;
+}
+
 /** A real 1-10 condition score with a label. Anything else means the photos were never assessed. */
 export function conditionKnown(body: Pick<AdvertRequest, "conditionScore" | "conditionLabel">): boolean {
   const n = Number(body.conditionScore);

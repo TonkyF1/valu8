@@ -40,6 +40,8 @@ export async function sendMetaPurchase(opts: { eventId: string; value: number; c
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      // Never hold the Stripe webhook open: the purchase is already saved before this runs.
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) console.error("meta-capi", res.status);
   } catch (e) {

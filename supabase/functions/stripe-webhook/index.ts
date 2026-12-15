@@ -48,7 +48,7 @@ async function grantReport(obj: any, livemode: boolean): Promise<PurchaseLogResu
 async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean): Promise<PurchaseLogResult> {
   let res: PurchaseLogResult = { funnel: "failed", site: "failed" };
   try { res = await recordPurchaseEvents(adminClient()!, obj, livemode); } catch { /* keep "failed": never fail the webhook */ }
-  if (firstDelivery && obj.metadata?.meta_consent === "1" && livemode) {
+  if (firstDelivery && obj.metadata?.meta_consent === "1" && livemode) try {
     await sendMetaPurchase({
       eventId: String(obj.id),
       value: (Number(obj.amount_total) || 0) / 100,
@@ -56,7 +56,7 @@ async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean)
       email: obj.customer_details?.email ?? null,
       sourceUrl: `https://valu8.uk/valuation/${obj.metadata?.valuation_id ?? ""}`,
     });
-  }
+  } catch { /* advertising only: never fails the webhook */ }
   return res;
 }
 
