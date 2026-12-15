@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { needsReturnUrl } from "@/components/ReportCheckout";
-import { checkoutErrorCategory, checkoutErrorProps, checkoutStartErrorProps, confirmCheckout } from "@/lib/checkoutConfirm";
+import { allowlistCheckoutErrorProps, checkoutErrorCategory, checkoutErrorProps, checkoutStartErrorProps, confirmCheckout } from "@/lib/checkoutConfirm";
 import { cleanProps } from "@/lib/analytics";
 
 const src = readFileSync("src/components/ReportCheckout.tsx", "utf8");
@@ -151,6 +151,19 @@ describe("checkout_error diagnostics are useful and never personal", () => {
     }
     // The start failure never reads the response body or message, only a numeric status.
     expect(checkoutStartErrorProps({ message: SECRET, context: { status: "cs_live_x", body: { email: "jo@example.com" } } })).toEqual({ phase: "start", kind: "network", category: "network" });
+  });
+
+  it("the saved checkout_error keeps only allowlisted fields, whatever is passed in", () => {
+    const kept = allowlistCheckoutErrorProps({
+      phase: "card_confirm", kind: "result", category: "declined", code: "card_declined", type: "card_error", decline: "insufficient_funds", status: 402, retried: true,
+      message: "Your card was declined", email: "tony@example.com", name: "Tony F", reg: "AB12CDE", session_id: "cs_live_a1B2c3D4e5F6g7H8i9",
+      client_secret: "cs_live_abc_secret_def", payment_intent: "pi_3Nabcdefghijklmn", last4: "4242",
+    });
+    expect(kept).toEqual({ phase: "card_confirm", kind: "result", category: "declined", code: "card_declined", type: "card_error", decline: "insufficient_funds", status: 402, retried: true });
+    // Allowed keys with values outside their fixed lists are dropped too.
+    expect(allowlistCheckoutErrorProps({ phase: "tony@example.com", kind: "AB12CDE", category: "free text", code: "pi_3Nabcdefghijklmn", type: "has spaces", status: "402", retried: "yes" })).toEqual({});
+    expect(allowlistCheckoutErrorProps(null)).toEqual({});
+    expect(readFileSync("src/lib/analytics.ts", "utf8")).toMatch(/event === "checkout_error" \? allowlistCheckoutErrorProps\(props\)/);
   });
 
   it("cleanProps is a second line of defence for Stripe ids and secrets", () => {

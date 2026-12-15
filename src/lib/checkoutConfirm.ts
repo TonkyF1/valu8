@@ -130,3 +130,24 @@ export async function confirmCheckout(
   if (!failed) return { ok: true };
   return { ok: false, kind: failed.kind, message: messageOf(failed.err), props: checkoutErrorProps(phase, failed.err, failed.kind, retried) };
 }
+
+const PHASES: readonly string[] = ["start", "initialize", "express_confirm", "card_confirm"];
+const KINDS: readonly string[] = ["result", "exception", "http", "network"];
+const CATEGORIES: readonly string[] = ["return_url_conflict", "return_url_missing", "return_url_invalid", "declined", "card_expired",
+  "authentication", "incomplete_form", "email", "session_closed", "network", "other"];
+
+/**
+ * Last gate before a checkout_error event is saved: keeps only the fields above, each re-checked against its fixed
+ * list or the identifier rule. Any other key (message, id, email, registration…) is dropped whatever the caller passed.
+ */
+export function allowlistCheckoutErrorProps(p: unknown): Record<string, string | number | boolean> {
+  const src = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+  const out: Record<string, string | number | boolean> = {};
+  const pick = (key: string, list: readonly string[]) => { const v = text(src[key]); if (list.includes(v)) out[key] = v; };
+  pick("phase", PHASES); pick("kind", KINDS); pick("category", CATEGORIES);
+  for (const key of ["code", "type", "decline"]) { const v = ident(src[key]); if (v) out[key] = v; }
+  const status = src.status;
+  if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599) out.status = status;
+  if (src.retried === true) out.retried = true;
+  return out;
+}

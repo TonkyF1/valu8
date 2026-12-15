@@ -7,6 +7,7 @@
  * It sends: event name, route path (no query string, ids replaced), referrer hostname, campaign tags, coarse
  * device/browser/viewport buckets, and a few non-personal properties.
  */
+import { allowlistCheckoutErrorProps } from "@/lib/checkoutConfirm";
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
@@ -102,7 +103,9 @@ export function ev(event: string, props?: Record<string, unknown>, path?: string
     const w = window.innerWidth;
     queue.push({
       session_id: SESSION, event, path: path ?? currentPath(), referrer_domain: ctx.ref, ...ctx.utm,
-      device: device(w), browser: browserFamily(navigator.userAgent || ""), viewport: viewport(w), props: cleanProps(props),
+      device: device(w), browser: browserFamily(navigator.userAgent || ""), viewport: viewport(w),
+      // checkout_error keeps only its fixed list of fields; every other event goes through the general cleaner.
+      props: cleanProps(event === "checkout_error" ? allowlistCheckoutErrorProps(props) : props),
     });
     if (queue.length >= 12) flush(); else if (!timer) timer = setTimeout(flush, 2500);
   } catch { /* analytics must never break the app */ }
