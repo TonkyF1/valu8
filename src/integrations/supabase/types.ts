@@ -7,6 +7,11 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.17"
+  }
   public: {
     Tables: {
       advert_checks: {
@@ -42,6 +47,7 @@ export type Database = {
           verdict: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           asking_price: number
           confidence?: string | null
@@ -118,6 +124,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           current_period_end?: string | null
           price_id?: string | null
@@ -150,6 +157,7 @@ export type Database = {
           seller_type: string | null
           source: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           item_id: string
@@ -184,6 +192,7 @@ export type Database = {
           sent_count: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           item_id: string
           kind: string
@@ -212,6 +221,7 @@ export type Database = {
           sent_at: string
           template: string
         }
+        ComputedFields: never
         Insert: {
           item_id: string
           provider_id?: string | null
@@ -234,6 +244,7 @@ export type Database = {
           email: string
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -259,6 +270,7 @@ export type Database = {
           utm_medium: string | null
           utm_source: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: string | null
@@ -294,6 +306,7 @@ export type Database = {
           marketing_opt_in: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           consented_at?: string
           email: string
@@ -315,7 +328,7 @@ export type Database = {
       market_listings: {
         Row: {
           created_at: string
-          flags: Json
+          flags: NonNullable<Json>
           fuel: string | null
           gearbox: string | null
           id: string
@@ -332,9 +345,10 @@ export type Database = {
           variant: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          flags?: Json
+          flags?: NonNullable<Json>
           fuel?: string | null
           gearbox?: string | null
           id: string
@@ -353,7 +367,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          flags?: Json
+          flags?: NonNullable<Json>
           fuel?: string | null
           gearbox?: string | null
           id?: string
@@ -389,6 +403,7 @@ export type Database = {
           user_id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -429,6 +444,7 @@ export type Database = {
           key: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           key: string
@@ -450,6 +466,7 @@ export type Database = {
           redeemed_at: string | null
           valuation_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -512,6 +529,7 @@ export type Database = {
           stripe_session_id: string
           valuation_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_total?: number | null
           created_at?: string
@@ -571,6 +589,7 @@ export type Database = {
           variant: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           estimate_at_time?: number | null
           make: string
@@ -622,7 +641,7 @@ export type Database = {
           event: string
           id: number
           path: string | null
-          props: Json
+          props: NonNullable<Json>
           referrer_domain: string | null
           session_id: string
           utm_campaign: string | null
@@ -630,6 +649,7 @@ export type Database = {
           utm_source: string | null
           viewport: string | null
         }
+        ComputedFields: never
         Insert: {
           browser?: string | null
           created_at?: string
@@ -637,7 +657,7 @@ export type Database = {
           event: string
           id?: number
           path?: string | null
-          props?: Json
+          props?: NonNullable<Json>
           referrer_domain?: string | null
           session_id: string
           utm_campaign?: string | null
@@ -652,7 +672,7 @@ export type Database = {
           event?: string
           id?: number
           path?: string | null
-          props?: Json
+          props?: NonNullable<Json>
           referrer_domain?: string | null
           session_id?: string
           utm_campaign?: string | null
@@ -669,6 +689,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -696,6 +717,7 @@ export type Database = {
           valuation_id: string
           verdict: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           followup_opt_in?: boolean
@@ -752,11 +774,12 @@ export type Database = {
           photo_count: number
           price_private: number | null
           price_source: string | null
-          spec: Json
+          spec: NonNullable<Json>
           valuation_id: string
           variant: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           condition_score?: number | null
           created_at?: string
@@ -771,7 +794,7 @@ export type Database = {
           photo_count?: number
           price_private?: number | null
           price_source?: string | null
-          spec?: Json
+          spec?: NonNullable<Json>
           valuation_id: string
           variant?: string | null
           year: number
@@ -790,7 +813,7 @@ export type Database = {
           photo_count?: number
           price_private?: number | null
           price_source?: string | null
-          spec?: Json
+          spec?: NonNullable<Json>
           valuation_id?: string
           variant?: string | null
           year?: number
@@ -822,10 +845,10 @@ export type Database = {
           mileage: number
           model: string
           mot_expiry: string | null
-          photo_urls: Json
+          photo_urls: NonNullable<Json>
           private_value: number | null
           registration: string | null
-          report: Json
+          report: NonNullable<Json>
           service_notes: string | null
           user_id: string | null
           utm_campaign: string | null
@@ -833,6 +856,7 @@ export type Database = {
           utm_source: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           condition_score?: number | null
           created_at?: string
@@ -842,10 +866,10 @@ export type Database = {
           mileage: number
           model: string
           mot_expiry?: string | null
-          photo_urls?: Json
+          photo_urls?: NonNullable<Json>
           private_value?: number | null
           registration?: string | null
-          report?: Json
+          report?: NonNullable<Json>
           service_notes?: string | null
           user_id?: string | null
           utm_campaign?: string | null
@@ -862,10 +886,10 @@ export type Database = {
           mileage?: number
           model?: string
           mot_expiry?: string | null
-          photo_urls?: Json
+          photo_urls?: NonNullable<Json>
           private_value?: number | null
           registration?: string | null
-          report?: Json
+          report?: NonNullable<Json>
           service_notes?: string | null
           user_id?: string | null
           utm_campaign?: string | null
@@ -878,15 +902,16 @@ export type Database = {
       vehicle_history_flags: {
         Row: {
           created_at: string
-          mot_flags: Json
+          mot_flags: NonNullable<Json>
           source: string
           stolen: boolean | null
           valuation_id: string
           write_off_category: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          mot_flags?: Json
+          mot_flags?: NonNullable<Json>
           source?: string
           stolen?: boolean | null
           valuation_id: string
@@ -894,7 +919,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          mot_flags?: Json
+          mot_flags?: NonNullable<Json>
           source?: string
           stolen?: boolean | null
           valuation_id?: string
@@ -939,6 +964,7 @@ export type Database = {
           valuation_completed: number | null
           valuation_started: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       readiness_outcomes: {
@@ -958,6 +984,7 @@ export type Database = {
           side: string | null
           year: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_dropoff: {
@@ -969,6 +996,7 @@ export type Database = {
           stage: string | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_event_counts: {
@@ -978,6 +1006,7 @@ export type Database = {
           events: number | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_exit_pages: {
@@ -985,6 +1014,7 @@ export type Database = {
           exits: number | null
           path: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_funnel_by_source: {
@@ -998,6 +1028,7 @@ export type Database = {
           started_valuation: number | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_funnel_daily: {
@@ -1010,6 +1041,7 @@ export type Database = {
           started_valuation: number | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_funnel_hourly: {
@@ -1022,6 +1054,7 @@ export type Database = {
           started_valuation: number | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_page_engagement: {
@@ -1032,12 +1065,14 @@ export type Database = {
           path: string | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_qa_sessions: {
         Row: {
           session_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       site_sessions: {
@@ -1056,6 +1091,7 @@ export type Database = {
           source: string | null
           utm_source: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       valuations_real: {
@@ -1079,6 +1115,7 @@ export type Database = {
           utm_source: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           condition_score?: number | null
           created_at?: string | null
@@ -1123,10 +1160,13 @@ export type Database = {
       }
     }
     Functions: {
-      admin_growth_stats: { Args: never; Returns: Json }
-      admin_stats: { Args: never; Returns: Json }
-      admin_valuation_feedback: { Args: never; Returns: Json }
-      beta_signup_count: { Args: never; Returns: number }
+      admin_growth_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_valuation_feedback: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      beta_signup_count: { Args: Record<PropertyKey, never>; Returns: number }
       check_rate_limit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
         Returns: boolean
@@ -1135,7 +1175,7 @@ export type Database = {
         Args: { p_guest_token?: string; p_valuation_id: string }
         Returns: Json
       }
-      has_beta_access: { Args: never; Returns: boolean }
+      has_beta_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1143,9 +1183,9 @@ export type Database = {
         }
         Returns: boolean
       }
-      my_referral: { Args: never; Returns: Json }
+      my_referral: { Args: Record<PropertyKey, never>; Returns: Json }
       public_accuracy_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           count: number
           mean_signed_pct: number
@@ -1306,4 +1346,3 @@ export const Constants = {
     },
   },
 } as const
-
