@@ -56,7 +56,10 @@ export function browserFamily(ua: string): "chrome" | "safari" | "firefox" | "ed
 export const isLocalHost = () => typeof window !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(window.location.hostname);
 const isBot = (ua: string) => /bot|crawl|spider|headless|lighthouse|prerender|slurp|facebookexternalhit|preview/i.test(ua);
 
-/** Property values: short strings/numbers/booleans only; nothing that looks like an email or a plate. */
+/** Stripe object ids and secrets (cs_live_…, pi_…, …_secret_…): never stored, whichever property they arrive in. */
+const STRIPE_REF = /\b(?:cs|pi|seti|pm|cus|ch|tok|src|card|sk|pk|rk|whsec)_(?:(?:live|test)_)?[A-Za-z0-9]{14,}(?:_secret_[A-Za-z0-9_]+)?|\b[A-Za-z0-9_]*_secret_[A-Za-z0-9_]+/g;
+
+/** Property values: short strings/numbers/booleans only; nothing that looks like an email, a plate or a Stripe id/secret. */
 export function cleanProps(p?: Record<string, unknown>): Record<string, string | number | boolean> {
   const out: Record<string, string | number | boolean> = {};
   if (!p) return out;
@@ -64,7 +67,7 @@ export function cleanProps(p?: Record<string, unknown>): Record<string, string |
     if (!/^[a-z0-9_]{1,30}$/.test(k) || v == null) continue;
     if (typeof v === "number") { if (Number.isFinite(v)) out[k] = Math.round(v * 100) / 100; }
     else if (typeof v === "boolean") out[k] = v;
-    else if (typeof v === "string") { out[k] = v.includes("@") ? "[x]" : v.replace(PLATE, "[x]").slice(0, 60); }
+    else if (typeof v === "string") { out[k] = v.includes("@") ? "[x]" : v.replace(STRIPE_REF, "[x]").replace(PLATE, "[x]").slice(0, 60); }
   }
   return out;
 }

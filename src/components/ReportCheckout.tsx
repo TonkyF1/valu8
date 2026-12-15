@@ -26,6 +26,9 @@ import { DIGITAL_CONSENT, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, PREMIUM_TITLE, 
 import { CheckoutSheet } from "@/components/tesla/CheckoutSheet";
 import { CheckoutIncludes, CheckoutIntro, OPEN_CHECKOUT_EVENT } from "@/components/tesla/CheckoutParts";
 import { IntentSwitch } from "@/components/IntentSwitch";
+import { checkoutErrorProps, checkoutStartErrorProps, confirmCheckout, needsReturnUrl, type CheckoutErrorProps } from "@/lib/checkoutConfirm";
+
+export { needsReturnUrl };
 
 const PK = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined) || STRIPE_PUBLISHABLE_KEY;
 let stripePromise: ReturnType<typeof loadStripe> | null = null;
@@ -128,18 +131,24 @@ function returnUrlFor(valuationId: string): string {
   return `${origin}/valuation/${valuationId}?session_id={CHECKOUT_SESSION_ID}&intent=${getIntent()}`;
 }
 
-/** Safe, non-personal detail logged with checkout_error so a failure can be told apart (card error vs our bug). */
-type CheckoutErrorDetail = { code?: string; kind?: string; msg?: string };
+/** Shown when confirm() throws: those messages are written for developers, never for a customer. */
+export const CHECKOUT_CONFIRM_ERROR = "We couldn't take the payment. You haven't been charged. Please try again.";
+/** Our own fetchClientSecret outcomes (already handled above the form), not a Stripe failure to log. */
+const OWN_START_STOP = /^(already paid|no client secret)$/;
 
-/** Stripe asks for a returnUrl only when the session has none; "cannot provide" is the opposite complaint. */
-export function needsReturnUrl(message: unknown): boolean {
-  return typeof message === "string" && /return_?url/i.test(message) && !/cannot provide|already provided/i.test(message);
-}
-
-function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { valuationId: string; onError: (msg: string, detail?: CheckoutErrorDetail) => void; onRetry?: () => void; startFailed?: boolean }) {
+function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { valuationId: string; onError: (msg: string, detail?: CheckoutErrorProps) => void; onRetry?: () => void; startFailed?: boolean }) {
   const checkoutState = useCheckoutElements();
   const [submitting, setSubmitting] = useState(false);
   const [expressReady, setExpressReady] = useState(false);
+
+  // Stripe could not initialise the checkout (after we handed it a session): log the category once, never the message.
+  const initError = checkoutState.type === "error" ? checkoutState.error : null;
+  const initLogged = useRef(false);
+  useEffect(() => {
+    if (!initError || startFailed || initLogged.current || OWN_START_STOP.test(initError.message || "")) return;
+    initLogged.current = true;
+    ev("checkout_error", checkoutErrorProps("initialize", initError, "result"));
+  }, [initError, startFailed]);
 
   if (checkoutState.type === "loading") {
     return (
@@ -165,24 +174,15 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
   const confirm = async (opts?: { expressCheckoutConfirmEvent?: unknown }) => {
     setSubmitting(true);
     onError("");
-    try {
-      // The Checkout Session is created with return_url (create-checkout-session), and Stripe rejects a second
-      // returnUrl here ("You cannot provide `returnUrl` to confirm() when `return_url` was already provided").
-      // So confirm without one. Only if a session ever has no return_url do we retry with our own.
-      let result = await checkout.confirm({ ...(opts as object) });
-      if (result.type === "error" && needsReturnUrl(result.error.message)) {
-        result = await checkout.confirm({ returnUrl: returnUrlFor(valuationId), ...(opts as object) });
-      }
-      if (result.type === "error") {
-        const er = result.error as { code?: string; type?: string; message?: string };
-        onError(er.message || "Payment failed. Please try again.", { kind: "confirm", code: er.code || er.type, msg: er.message });
-        setSubmitting(false);
-      }
-      // success / redirect handled by Stripe (return_url or same-page completion)
-    } catch (e: any) {
-      onError(e?.message || "Payment failed. Please try again.", { kind: "exception", msg: e?.message });
+    // The session is created with return_url (create-checkout-session), so confirm() must not send a returnUrl:
+    // Stripe throws if both are set. confirmCheckout only adds ours if Stripe says the session has none.
+    const outcome = await confirmCheckout(checkout, { expressCheckoutConfirmEvent: opts?.expressCheckoutConfirmEvent, returnUrl: () => returnUrlFor(valuationId) });
+    if (outcome.ok === false) {
+      // A returned error is Stripe's own customer wording (declined card, incomplete number); a thrown one is not.
+      onError(outcome.kind === "result" && outcome.message ? outcome.message : CHECKOUT_CONFIRM_ERROR, outcome.props);
       setSubmitting(false);
     }
+    // success / redirect handled by Stripe (return_url or same-page completion)
   };
 
   const onSubmit = async (e: FormEvent) => {
@@ -287,6 +287,7 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
     rememberCheckoutSession(valuationId, intent, d?.clientSecret ? d?.sessionId : null);
     if (d?.alreadyPaid) { onPaidRef.current?.(); throw new Error("already paid"); }
     if (fnErr || !d?.clientSecret) {
+      ev("checkout_error", checkoutStartErrorProps(fnErr));
       setError(CHECKOUT_START_ERROR);
       setStartFailed(true);
       throw new Error("no client secret");
