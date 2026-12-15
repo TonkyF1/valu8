@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { needsReturnUrl } from "@/components/ReportCheckout";
 import { allowlistCheckoutErrorProps, checkoutErrorCategory, checkoutErrorProps, checkoutStartErrorProps, confirmCheckout } from "@/lib/checkoutConfirm";
 import { cleanProps } from "@/lib/analytics";
+import { stripeLogText } from "../../supabase/functions/_shared/checkoutReuse";
 
 const src = readFileSync("src/components/ReportCheckout.tsx", "utf8");
 const lib = readFileSync("src/lib/checkoutConfirm.ts", "utf8");
@@ -185,5 +186,17 @@ describe("checkout_error diagnostics are useful and never personal", () => {
     expect(src).not.toMatch(/msg: (er|e\?)\.|\.message \}/);
     // The props type has no free-text field.
     expect(lib).not.toMatch(/\b(msg|message)\??: string;\s*\n\s*(retried|status)/);
+  });
+});
+
+describe("the checkout function's own log lines", () => {
+  it("mask Stripe ids and secrets and never print a raw error object", () => {
+    expect(stripeLogText(new Error("No such checkout.session: cs_live_a1B2c3D4e5F6g7H8i9"))).toBe("No such checkout.session: [id]");
+    expect(stripeLogText(new Error("bad pi_3Nabcdefghijklmn and cs_test_abcdefghijkl_secret_zzz9"))).toBe("bad [id] and [id]");
+    expect(stripeLogText(new Error("No such price"))).toBe("No such price");
+    const src = readFileSync("supabase/functions/create-checkout-session/index.ts", "utf8");
+    const logs = src.match(/console\.(log|error|warn)\([^\n]*/g) ?? [];
+    expect(logs.length).toBeGreaterThan(0);
+    for (const l of logs) expect(l).toMatch(/stripeLogText\(e\)\);$/);
   });
 });

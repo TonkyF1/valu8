@@ -7,7 +7,7 @@
 // (checkout.session.completed / async_payment_succeeded).
 import { adminClient, corsHeaders, guard, json, premiumEnforced } from "../_shared/guard.ts";
 import { siteUrl, stripe, stripeConfigured } from "../_shared/stripe.ts";
-import { CHECKOUT_SESSION_ID_RE, reusableSession } from "../_shared/checkoutReuse.ts";
+import { CHECKOUT_SESSION_ID_RE, reusableSession, stripeLogText } from "../_shared/checkoutReuse.ts";
 
 // Live price "Full Valuation Report" £2.99 GBP one-off. Override with STRIPE_REPORT_PRICE_ID.
 const DEFAULT_REPORT_PRICE = "price_1UYCy92Eh7OGTq97k6YAUz9I";
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
         const prev = await stripe(`checkout/sessions/${reuseId}`, undefined, "GET");
         if (reusableSession(prev, valuationId, intent)) return json({ clientSecret: prev.client_secret, sessionId: prev.id, reused: true });
       } catch (e) {
-        console.error("create-checkout-session reuse", e instanceof Error ? e.message : e);
+        console.error("create-checkout-session reuse", stripeLogText(e));
       }
     }
 
@@ -106,12 +106,12 @@ Deno.serve(async (req) => {
         return json({ clientSecret: session.client_secret, sessionId: session.id, pm });
       } catch (e) {
         lastErr = e;
-        console.error("create-checkout-session attempt", pm, e instanceof Error ? e.message : e);
+        console.error("create-checkout-session attempt", pm, stripeLogText(e));
       }
     }
     throw lastErr;
   } catch (e) {
-    console.error("create-checkout-session", e);
+    console.error("create-checkout-session", stripeLogText(e));
     return json({ error: "Could not start checkout." }, 500);
   }
 });
