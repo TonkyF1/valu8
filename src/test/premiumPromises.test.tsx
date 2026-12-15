@@ -70,7 +70,7 @@ describe("offer copy says only what the report holds", () => {
     const pricing = readFileSync("src/pages/Pricing.tsx", "utf8");
     expect(pricing).toContain("PREMIUM_INCLUDES_BUYING");
     expect(pricing).not.toMatch(/Full seller report|negotiation buffer|shareable report/);
-    for (const f of ["src/pages/Pricing.tsx", "src/components/Footer.tsx", "src/components/Layout.tsx", "src/data/routeMeta.ts"]) expect(readFileSync(f, "utf8"), f).not.toContain("Full seller report");
+    for (const f of ["src/pages/Pricing.tsx", "src/components/Footer.tsx", "src/components/Layout.tsx", "src/data/routeMeta.ts", "src/data/carValueContent.ts", "src/data/guides.ts", "src/data/staticPageContent.ts"]) expect(readFileSync(f, "utf8"), f).not.toContain("Full seller report");
   });
   it("never promises the whole advert list or sold prices", () => {
     expect(advertsTick(1091)).toBe("The closest matches from the 1,091 UK adverts we checked");

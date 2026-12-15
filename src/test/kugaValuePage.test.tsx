@@ -7,7 +7,7 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ALL_ROUTES } from "@/data/allRoutes";
 import { MODEL_PRICES } from "@/data/modelPriceBands";
-import { VALUE_PAGES_MODIFIED_ISO, valueMeta, valuePageModifiedIso } from "@/data/valuePages";
+import { VALUE_COPY_MODIFIED_ISO, VALUE_PAGES_MODIFIED_ISO, valueMeta, valuePageModifiedIso } from "@/data/valuePages";
 import { findEnrichedModel } from "@/data/enrichedModels";
 import { buildRouteHtml } from "../../scripts/routePages";
 import { buildSitemap } from "../../scripts/sitemap";
@@ -51,10 +51,10 @@ describe("Ford Kuga value page", () => {
     expect(container.textContent).toContain("Which Ford Kuga generation do I have?");
   });
 
-  it("dates the Kuga page from the latest shared copy change (2026-11-23)", () => {
-    expect(valuePageModifiedIso("ford-kuga")).toBe("2026-11-23");
-    expect(buildSitemap()).toContain("<loc>https://valu8.uk/value/ford-kuga</loc><lastmod>2026-11-23</lastmod>");
-    expect(valuePageModifiedIso("ford-fiesta")).toBe("2026-11-23");
+  it("dates the Kuga page from the latest shared copy change", () => {
+    expect(valuePageModifiedIso("ford-kuga")).toBe(VALUE_COPY_MODIFIED_ISO);
+    expect(buildSitemap()).toContain(`<loc>https://valu8.uk/value/ford-kuga</loc><lastmod>${VALUE_COPY_MODIFIED_ISO}</lastmod>`);
+    expect(valuePageModifiedIso("ford-fiesta")).toBe(VALUE_COPY_MODIFIED_ISO);
     expect(VALUE_PAGES_MODIFIED_ISO).toBe("2026-11-18");
   });
 

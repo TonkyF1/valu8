@@ -108,7 +108,7 @@ export const VALUE_YEARS_INTRO = (m: ModelPrices) =>
 export const VALUE_PAGES_MODIFIED_ISO = "2026-11-18";
 /** Last change to the copy shared by every /value/:slug page (intro, headings, meta). Feeds lastmod/dateModified,
  *  not the "prices last updated" date. */
-export const VALUE_COPY_MODIFIED_ISO = "2026-11-23";
+export const VALUE_COPY_MODIFIED_ISO = "2026-12-15";
 /** dateModified / sitemap lastmod for one /value/:slug page: a hand-enriched model's own date when it's later. */
 export function valuePageModifiedIso(slug: string): string {
   const e = findEnrichedModel(slug);

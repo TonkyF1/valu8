@@ -30,7 +30,7 @@ describe("enriched /value model pages", () => {
     expect(ENRICHED_MODELS.map((e) => e.slug).sort()).toEqual(["ford-kuga", ...NEW].sort());
   });
 
-  it.each(NEW)("%s: generations, price factors, rivals and guides in the build HTML, dated 2026-11-23", (slug) => {
+  it.each(NEW)("%s: generations, price factors, rivals and guides in the build HTML, dated by the shared copy date", (slug) => {
     const m = by(slug), html = built(slug);
     expect(html).toMatch(/<h2>[^<]+ generations and what they mean for the price<\/h2>/);
     expect(html).toMatch(/<h2>What moves the price of a used [^<]+<\/h2>/);
@@ -39,7 +39,7 @@ describe("enriched /value model pages", () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(words(html)).toBeGreaterThan(1200);
     expect(valuePageModifiedIso(slug)).toBe(VALUE_COPY_MODIFIED_ISO);
-    expect(buildSitemap()).toContain(`<loc>https://valu8.uk/value/${slug}</loc><lastmod>2026-11-23</lastmod>`);
+    expect(buildSitemap()).toContain(`<loc>https://valu8.uk/value/${slug}</loc><lastmod>${VALUE_COPY_MODIFIED_ISO}</lastmod>`);
     // FAQPage JSON-LD = visible FAQ, including the new model FAQs.
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json" id="value-faq-jsonld">([\s\S]*?)<\/script>/)![1]);
     const qs = valueGuidance(m).faqs.map((f) => f.q);

@@ -64,10 +64,13 @@ describe("growth plan guides", () => {
 
   it("FAQPage JSON-LD matches each guide's visible FAQs; changed guides are redated", () => {
     for (const x of GUIDES) expect(JSON.parse(guideFaqJsonLd(x)).mainEntity.length, x.slug).toBe(x.faqs.length);
-    for (const p of ["/guides/what-is-my-car-worth", "/guides/part-exchange-vs-private-sale", "/guides/private-sale-vs-dealer-prices"]) {
+    for (const p of ["/guides/part-exchange-vs-private-sale", "/guides/private-sale-vs-dealer-prices"]) {
       expect(PAGE_LASTMOD[p]).toBe("2026-11-21");
       expect(buildSitemap()).toContain(`<loc>https://valu8.uk${p}</loc><lastmod>2026-11-21</lastmod>`);
     }
+    // Redated 15 Dec 2026: its FAQ now names the Premium Report.
+    expect(PAGE_LASTMOD["/guides/what-is-my-car-worth"]).toBe("2026-12-15");
+    expect(buildSitemap()).toContain("<loc>https://valu8.uk/guides/what-is-my-car-worth</loc><lastmod>2026-12-15</lastmod>");
   });
 
   it("electric car value guide: EV models, battery section, links to the EV /value pages, in the sitemap", () => {

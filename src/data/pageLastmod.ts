@@ -19,7 +19,7 @@ export const PAGE_LASTMOD: Record<string, string> = {
   "/disclaimers": "2026-11-06",
   "/embed-info": "2026-11-10",
   "/guides": "2026-11-21", // guide titles and descriptions updated (shown on the index)
-  "/guides/what-is-my-car-worth": "2026-11-21", // growth plan: deeper copy, "to sell" section, model price table
+  "/guides/what-is-my-car-worth": "2026-12-15", // FAQ names the Premium Report (was "Full seller report")
   "/guides/part-exchange-vs-private-sale": "2026-11-21", // trade-in value section
   "/guides/how-to-tell-if-a-used-car-is-overpriced": "2026-11-17",
   "/guides/how-to-sell-a-car-privately-safely": "2026-11-18",
