@@ -7,7 +7,7 @@
 export const PAGE_LASTMOD: Record<string, string> = {
   "/": "2026-11-21", // prerendered intro no longer repeats the removed hero tagline
   "/check": "2026-11-17", // guest limit copy
-  "/pricing": "2026-11-18", // part-ex and dealer figures moved to the £2.99 Full report
+  "/pricing": "2026-12-15", // Premium Report: buyer and seller lists, refund and asking-price wording
   "/how-it-works": "2026-11-20", // new page (Tony approved the sitemap URL 20 Nov)
   "/faq": "2026-11-20", // new page
   "/car-history-check": "2026-11-27", // new carVertical history check page

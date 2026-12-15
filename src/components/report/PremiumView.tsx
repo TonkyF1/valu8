@@ -14,12 +14,23 @@ import { tierText, type ConfidenceTier } from "@/components/report/ConfidenceCar
 import { cn } from "@/lib/utils";
 import { rangeReasonCopy } from "../../../supabase/functions/_shared/cheapRange";
 import { reportRef, sellerPlan } from "@/lib/premiumPlan";
+import { ADVERTS_ARE_ASKING } from "@/components/tesla/premium";
+import { ev } from "@/lib/analytics";
+
+/** Shown when a seller report has no engine-written document list: the paperwork every private sale needs. */
+export const DEFAULT_DOCUMENTS = ["V5C logbook in your name", "Current MOT certificate", "Service history and receipts", "Both keys, if you have them"];
+/** Seller view: what a buyer will spot. Only what the report holds (MOT-based watch points, strengths); nothing is made up. */
+export function buyerSpots(r: Pick<ValuationReport, "watchPoints" | "strengths">) {
+  const clean = (l: unknown) => (Array.isArray(l) ? l.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : []);
+  return { watch: clean(r.watchPoints).slice(0, 6), strengths: clean(r.strengths).slice(0, 6) };
+}
 
 export const PREMIUM_SECTIONS = [
   { id: "p-price", label: "Price" },
   { id: "p-plan", label: "Plan" },
   { id: "p-why", label: "Why" },
   { id: "p-comps", label: "Adverts" },
+  { id: "p-spot", label: "Buyer's view" },
   { id: "p-mot", label: "MOT" },
   { id: "p-mileage", label: "Mileage" },
   { id: "p-running", label: "Tax & ULEZ" },
@@ -50,6 +61,10 @@ interface Props {
   confidence: ReactNode;
   advert?: ReactNode;
   extras?: ReactNode;
+  /** How many UK adverts the price was worked out from (the report lists only the closest few). */
+  advertsTotal?: number | null;
+  /** Why this report is open: a confirmed purchase, a redeemed referral or an admin view. Analytics only. */
+  openedVia?: "purchase" | "referral" | "admin";
   isShared?: boolean;
   onPdf: () => void;
   onShare?: () => void;
@@ -111,8 +126,20 @@ export function PremiumView(props: Props) {
   const latestAdv = r.motSource === "dvsa" ? r.motHistory?.[0]?.advisories?.length ?? 0 : 0;
   const vehicle = { make: v.make, model: v.model, year: v.year, mileage: v.mileage, mot_expiry: v.mot_expiry, service_notes: v.service_notes ?? null };
 
+  const spots = buyerSpots(r);
+  const showSpots = !buying;
+  const total = typeof props.advertsTotal === "number" && props.advertsTotal > comps.length ? props.advertsTotal : null;
+  const tips = ([["What to highlight", r.recommendations?.highlights], ["Documents to have ready", r.recommendations?.documents], ["Where to sell", r.recommendations?.whereToSell]] as [string, string[] | undefined][])
+    .map(([t, l]) => [t, Array.isArray(l) ? l.filter(Boolean) : []] as [string, string[]])
+    .map(([t, l]) => (t === "Documents to have ready" && l.length === 0 ? [t, DEFAULT_DOCUMENTS] as [string, string[]] : [t, l] as [string, string[]]))
+    .filter(([, l]) => l.length > 0);
+
+  // "Report opened" for the funnel: once per page load, and only for a real unlock (never the free view).
+  const openedVia = props.openedVia;
+  useEffect(() => { if (openedVia && !isShared) ev("premium_report_opened", { via: openedVia, intent }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [openedVia, isShared]);
+
   const sections = PREMIUM_SECTIONS.filter((s) =>
-    (s.id !== "p-comps" || comps.length > 0) && (s.id !== "p-photos" || photos) && (s.id !== "p-advert" || showAdvert));
+    (s.id !== "p-spot" || showSpots) && (s.id !== "p-photos" || photos) && (s.id !== "p-advert" || showAdvert));
   const active = useActiveSection(sections.map((s) => s.id));
   const span = Math.max(1, p.retail - p.tradeIn);
   const pos = Math.min(100, Math.max(0, ((p.privateSale - p.tradeIn) / span) * 100));
@@ -222,30 +249,65 @@ export function PremiumView(props: Props) {
             <div className="grid gap-4 md:grid-cols-2 md:items-start [&>*]:mb-0">{props.movers}{props.confidence}</div>
           </Section>
 
-          {comps.length > 0 && (
-            <Section id="p-comps" kicker="The market" title={`${comps.length} UK adverts we compared`}>
-              <div className="overflow-hidden rounded-2xl border border-white/10">
-                <table className="w-full text-sm">
-                  <caption className="sr-only">Comparable UK adverts</caption>
-                  <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[#B4B4B4]"><th scope="col" className="px-4 py-2.5 font-medium">Car</th><th scope="col" className="px-4 py-2.5 font-medium">Miles</th><th scope="col" className="px-4 py-2.5 text-right font-medium">Asking</th></tr></thead>
-                  <tbody>
-                    {comps.map((c, i) => (
-                      <tr key={i} className="border-t border-white/[0.07]">
-                        <td className="px-4 py-2.5 text-white">{c.year}{c.trim ? ` ${c.trim}` : ""}</td>
-                        <td className="px-4 py-2.5 tabular-nums text-[#C8C8C8]">{c.mileage ? c.mileage.toLocaleString("en-GB") : "–"}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums font-medium text-white">{gbp(c.price)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-2 text-xs text-[#B4B4B4]">Advertised prices. Cars usually sell for a little less than they're advertised at.</p>
+          <Section id="p-comps" kicker="The market" title={comps.length > 0 ? `The ${comps.length} closest UK ${comps.length === 1 ? "advert" : "adverts"} we compared` : "UK adverts we compared"}>
+            {comps.length > 0 ? (
+              <>
+                <div className="overflow-hidden rounded-2xl border border-white/10">
+                  <table className="w-full text-sm" data-testid="premium-comps">
+                    <caption className="sr-only">Closest comparable UK adverts, with their asking prices (not sold prices)</caption>
+                    <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[#B4B4B4]"><th scope="col" className="px-4 py-2.5 font-medium">Car</th><th scope="col" className="px-4 py-2.5 font-medium">Miles</th><th scope="col" className="px-4 py-2.5 text-right font-medium">Asking price</th></tr></thead>
+                    <tbody>
+                      {comps.map((c, i) => (
+                        <tr key={i} className="border-t border-white/[0.07]">
+                          <td className="px-4 py-2.5 text-white">{c.year}{c.trim ? ` ${c.trim}` : ""}{c.source && /private|dealer/i.test(c.source) && <span className="block text-xs text-[#A8A8A8]">{/private/i.test(c.source) ? "Private advert" : "Dealer advert"}</span>}</td>
+                          <td className="px-4 py-2.5 tabular-nums text-[#C8C8C8]">{c.mileage ? c.mileage.toLocaleString("en-GB") : "–"}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-medium text-white">{gbp(c.price)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {total && <p className="mt-2 text-xs text-[#C8C8C8]" data-testid="premium-comps-total">The price was worked out from {total.toLocaleString("en-GB")} UK adverts. These are the closest to this car's age and mileage.</p>}
+                <p className="mt-2 text-xs text-[#B4B4B4]" data-testid="premium-comps-note">{ADVERTS_ARE_ASKING}</p>
+              </>
+            ) : (
+              <p className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3.5 text-sm text-[#C8C8C8]" data-testid="premium-comps-none">
+                {total
+                  ? `The price was worked out from ${total.toLocaleString("en-GB")} UK adverts, but none were close enough to this car's age and mileage to list here.`
+                  : "We didn't find adverts close enough to this car to list here. The confidence level above reflects how much evidence the price has."}
+                {" "}We never show made-up adverts or sold prices.
+              </p>
+            )}
+          </Section>
+
+          {showSpots && (
+            <Section id="p-spot" kicker="Through a buyer's eyes" title="What a buyer will spot">
+              {spots.watch.length + spots.strengths.length > 0 ? (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {spots.watch.length > 0 && (
+                    <div className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4" data-testid="spot-watch">
+                      <h3 className="text-sm font-medium text-white">Expect questions on</h3>
+                      <ul className="mt-2 space-y-1.5 text-sm text-[#D0D0D0]">{spots.watch.map((x) => <li key={x} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-amber-300" />{x}</li>)}</ul>
+                    </div>
+                  )}
+                  {spots.strengths.length > 0 && (
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4" data-testid="spot-strengths">
+                      <h3 className="text-sm font-medium text-white">Works in your favour</h3>
+                      <ul className="mt-2 space-y-1.5 text-sm text-[#D0D0D0]">{spots.strengths.map((x) => <li key={x} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#00D6C8]" />{x}</li>)}</ul>
+                    </div>
+                  )}
+                </div>
+              ) : <p className="text-sm text-[#C8C8C8]">Nothing stood out from the records we hold for this car.</p>}
+              <p className="mt-2 text-xs text-[#B4B4B4]">From the DVSA MOT record and the details you gave{photos ? ", plus your photos" : ". No photos were added, so visible condition isn't assessed"}. Not an inspection.</p>
             </Section>
           )}
 
           <Section id="p-mot" kicker="Official DVSA record" title="MOT and advisories">
             <div className="space-y-4">
               <SectionBoundary><VehicleInsights report={r} vehicle={vehicle} isShared={isShared} parts={["advisories"]} /></SectionBoundary>
+              {r.motSource === "dvsa" && (r.motHistory?.length ?? 0) > 0 && latestAdv === 0 && (
+                <p className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3.5 text-sm text-[#C8C8C8]" data-testid="premium-no-advisories">The latest MOT has no advisories, so there are no repair costs to estimate.</p>
+              )}
               {r.motHistory?.length ? (
                 <details className="group rounded-2xl border border-white/10 bg-white/[0.02]">
                   <summary className="cursor-pointer list-none px-4 py-3.5 text-sm text-white flex items-center justify-between min-h-[48px]">
@@ -295,8 +357,7 @@ export function PremiumView(props: Props) {
               </ul>
             ) : (
               <div className="space-y-2">
-                {[["What to highlight", r.recommendations?.highlights], ["Documents to have ready", r.recommendations?.documents], ["Where to sell", r.recommendations?.whereToSell]]
-                  .filter(([, l]) => Array.isArray(l) && l.length)
+                {tips
                   .map(([t, l], i) => (
                     <details key={t as string} open={i === 0} className="group rounded-2xl border border-white/10 bg-white/[0.02]">
                       <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] text-sm font-medium text-white">

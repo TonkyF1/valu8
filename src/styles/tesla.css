@@ -316,6 +316,7 @@
 }
 /* conv-1: compact checkout sheet (wallets first), folded "What's in" and the phone-only unlock under the price */
 .t8-co-car-slim{padding:6px 12px 6px 6px}
+.t8-co-unl{margin:8px 2px 0;font:400 12.5px/1.4 Inter,sans-serif;color:#CFCFCF}
 .t8-co-car-slim>img{width:64px;height:36px}
 .t8-co-car-slim .t8-mp{height:20px;margin-top:2px}
 .t8-co-car-slim .t8-mp span{font-size:13px}

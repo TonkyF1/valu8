@@ -1,7 +1,7 @@
 import { PremiumView } from "@/components/report/PremiumView";
 import { initialReportIntent, saveIntentFor, type Intent } from "@/lib/intent";
 import { premiumEnforced, showPremiumReport } from "@/lib/entitlements";
-import { REPORT_CTA, ReportCheckout, fetchReportPaid, reportOfferLine } from "@/components/ReportCheckout";
+import { REPORT_CTA, ReportCheckout, fetchReportEntitlement, reportOfferLine } from "@/components/ReportCheckout";
 import { metaPurchaseOnce } from "@/lib/metaPixel";
 import { sumPhotoImpacts } from "../../supabase/functions/_shared/pricing";
 import { hasPhotos, normaliseReportPricing, alignRangeMentions, displayPrivateRange } from "@/lib/askingPrice";
@@ -12,7 +12,7 @@ import { shareLink } from "@/lib/retention";
 import { useSeo } from "@/lib/seo";
 import { posthog } from "@/lib/posthog";
 import { displayMake, displayModel, normaliseFuel, vehicleTitle } from "../../supabase/functions/_shared/vehicle-text";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Header, TestModeBanner } from "@/components/Layout";
@@ -48,7 +48,9 @@ import { SaleFeedbackCard } from "@/components/SaleFeedbackCard";
 import { ValuationFeedbackCard } from "@/components/ValuationFeedbackCard";
 import { PriceAlertOptIn } from "@/components/PriceAlertOptIn";
 import { track } from "@/lib/funnel";
-import { evOnce } from "@/lib/analytics";
+import { ev, evOnce } from "@/lib/analytics";
+import { evidenceFromReport } from "@/lib/resultEvidence";
+import { isFreshValuation, stripSessionId } from "@/lib/purchaseReturn";
 import { GuestMarketingConsent } from "@/components/MarketingConsent";
 import { stripSaleFeedback } from "@/lib/saleFeedback";
 import { useAuth } from "@/contexts/AuthContext";
@@ -94,7 +96,13 @@ export default function Report() {
   const [v, setV] = useState<Valuation | null>(null);
   // Bumped to re-read the valuation, e.g. once a price-locked report has been paid for.
   const [reloadKey, setReloadKey] = useState(0);
-  useEffect(() => { if (v && !isShared) { track("result_seen"); track("valuation_completed"); } }, [v, isShared]);
+  // result_seen: the result is on screen. valuation_completed only for a valuation that has just been made
+  // (reopening a saved report days later is a view, not a new valuation).
+  useEffect(() => {
+    if (!v || isShared) return;
+    track("result_seen");
+    if (isFreshValuation(v.created_at)) track("valuation_completed");
+  }, [v, isShared]);
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -145,6 +153,8 @@ export default function Report() {
   // webhook-written report_purchases row; ?session_id= only triggers a short re-check.
   const enforcedPremium = premiumEnforced();
   const [reportPaid, setReportPaid] = useState(false);
+  const [paidVia, setPaidVia] = useState<"purchase" | "referral" | null>(null);
+  const paidToastShown = useRef(false);
   // Buying / Selling view of the paid report (?intent= from checkout, else the choice saved for this valuation).
   const [reportIntent, setReportIntent] = useState<Intent>(() => initialReportIntent(id, location.search));
   useEffect(() => { saveIntentFor(id, reportIntent); }, [id, reportIntent]);
@@ -165,12 +175,22 @@ export default function Report() {
   }, [user?.id]);
   const checkPaid = useCallback(async () => {
     if (!id) return false;
-    const paid = await fetchReportPaid(id).catch(() => false);
+    const ent = await fetchReportEntitlement(id).catch(() => ({ paid: false as const, via: undefined }));
+    const paid = ent.paid;
     if (paid) {
       setReportPaid(true);
-      // Consented visitors only (no-op unless the Meta Pixel loaded). Same event id as the server-side Purchase.
+      setPaidVia(ent.via ?? "purchase");
+      // Back from Stripe AND the server says a purchase unlocked it (the webhook wrote it). The return URL alone
+      // never counts, a referral unlock is not a purchase, and the authoritative count is the webhook's
+      // purchase_confirmed / report_purchased. Consented visitors only for the Pixel (same event id as the server-side Purchase).
       const sid = new URLSearchParams(window.location.search).get("session_id");
-      if (sid) { metaPurchaseOnce(sid); evOnce("purchase", "purchase_completed", { source: "return_url" }); }
+      if (sid && ent.via !== "referral") {
+        metaPurchaseOnce(sid);
+        evOnce("purchase", "purchase_completed", { source: "entitlement_after_return" });
+        if (!paidToastShown.current) { paidToastShown.current = true; toast.success("Payment confirmed", { description: "Your Premium Report is unlocked." }); }
+        // Drop ?session_id= so a reload or a copied link can't send the event again (and the id isn't left in the address bar).
+        try { window.history.replaceState(window.history.state, "", stripSessionId(window.location.href)); } catch { /* keep the URL */ }
+      }
     }
     return paid;
   }, [id]);
@@ -531,7 +551,8 @@ export default function Report() {
   const downloadPdf = async () => {
     const tid = toast.loading("Generating PDF…");
     try {
-      if (premium) await (await import("@/lib/pdfPremium")).downloadPremiumPdf({ ...v, make: makeDisplay, model: String(v.model).replace(/\s*·\s*/g, " ") }, r, { intent: reportIntent, valuationId: v.id, movers: movers.map((m) => ({ label: m.label, pct: m.pct })), confidence: tierText(tier) });
+      ev("pdf_downloaded", { premium, intent: reportIntent });
+      if (premium) await (await import("@/lib/pdfPremium")).downloadPremiumPdf({ ...v, make: makeDisplay, model: String(v.model).replace(/\s*·\s*/g, " ") }, r, { intent: reportIntent, valuationId: v.id, movers: movers.map((m) => ({ label: m.label, pct: m.pct })), confidence: tierText(tier), advertsTotal: evidenceFromReport(r).adverts });
       else await (await import("@/lib/pdf")).downloadValuationPdf(v, r, { shareUrl: `${window.location.origin}/shared/${v.id}` });
       toast.success("Report downloaded successfully", { id: tid });
     } catch (err) {
@@ -622,6 +643,8 @@ export default function Report() {
             onSelectPhoto={setActivePhoto}
             onOpenLightbox={setLightboxIndex}
             advert={advertCreator}
+            advertsTotal={evidenceFromReport(r).adverts}
+            openedVia={reportPaid ? (paidVia ?? "purchase") : isAdmin ? "admin" : undefined}
             extras={<>
               {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && <SectionBoundary><ValuationFeedbackCard valuationId={v.id} isGuest={isGuest} /></SectionBoundary>}
               {!isShared && user && (v as any).user_id === user.id && !getSaleFeedback(v.report) && <SoldItPrompt />}

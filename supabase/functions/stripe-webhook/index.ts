@@ -5,6 +5,7 @@
 import { adminClient, json, premiumEnforced } from "../_shared/guard.ts";
 import { stripe, verifyStripeSignature } from "../_shared/stripe.ts";
 import { sendMetaPurchase } from "../_shared/metaCapi.ts";
+import { recordPurchaseEvents } from "../_shared/purchaseEvents.ts";
 
 const ACTIVE = new Set(["active", "trialing"]);
 
@@ -31,27 +32,16 @@ async function grantReport(obj: any, livemode: boolean) {
     livemode,
   }, { onConflict: "stripe_session_id", ignoreDuplicates: true }).select("id");
   if (error) throw error;
-  // Only the first delivery of a payment inserts a row; retries and the async event are no-ops.
-  if (!inserted?.length) return;
-  await logPurchased(obj, livemode);
+  // Every delivery: the confirmed-purchase events check for themselves first, so a retry adds nothing and a
+  // delivery whose logging failed is finished by the next one. Only the first delivery (the one that inserted
+  // the purchase row) sends the consented Meta Purchase.
+  await logPurchased(obj, livemode, !!inserted?.length);
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Anonymous funnel step + consented Meta Purchase. Best effort: never fails the webhook. */
-async function logPurchased(obj: any, livemode: boolean) {
-  try {
-    const fs = obj.metadata?.funnel_session;
-    const dev = obj.metadata?.funnel_device;
-    const { error } = await adminClient()!.from("funnel_events").insert({
-      session_id: typeof fs === "string" && UUID.test(fs) ? fs : crypto.randomUUID(),
-      step: "report_purchased",
-      detail: livemode ? "live" : "test",
-      device: ["mobile", "tablet", "desktop"].includes(dev) ? dev : "desktop",
-    });
-    if (error) console.error("funnel report_purchased", error.message);
-  } catch (e) { console.error("funnel report_purchased", (e as Error)?.message); }
-  if (obj.metadata?.meta_consent === "1" && livemode) {
+/** Server-confirmed purchase events + consented Meta Purchase. Best effort: never fails the webhook. */
+async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean) {
+  await recordPurchaseEvents(adminClient()!, obj, livemode);
+  if (firstDelivery && obj.metadata?.meta_consent === "1" && livemode) {
     await sendMetaPurchase({
       eventId: String(obj.id),
       value: (Number(obj.amount_total) || 0) / 100,
@@ -110,7 +100,8 @@ Deno.serve(async (req) => {
     }
     return json({ received: true });
   } catch (e) {
-    console.error("stripe-webhook", e);
+    // Message only: the raw error object can carry a Stripe id or a customer email.
+    console.error("stripe-webhook", String((e as Error)?.message ?? "error").replace(/\b[a-z]{2,6}_(?:(?:live|test)_)?[A-Za-z0-9]{10,}\b/g, "[id]").replace(/\S+@\S+/g, "[email]").slice(0, 200));
     return json({ error: "handler error" }, 500);
   }
 });

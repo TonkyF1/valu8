@@ -4,7 +4,7 @@
  * Campaign tags (utm_source/medium/campaign) from the landing URL are kept in
  * sessionStorage for this tab only, sent with the landed step and saved with each valuation.
  */
-import { ev, isLocalHost } from "@/lib/analytics";
+import { analyticsSessionId, ev, isLocalHost } from "@/lib/analytics";
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
@@ -20,8 +20,12 @@ function uuid(): string {
     return "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
   }
 }
-const SESSION = uuid();
-/** This page load's anonymous funnel id (sent to checkout so the server can log report_purchased). */
+/**
+ * One anonymous id per page load, shared with site_events (analytics.ts), so a funnel step, a site event and the
+ * server-confirmed purchase can be joined on session_id. Still memory only: nothing is stored on the device.
+ */
+const SESSION = (() => { try { return analyticsSessionId() || uuid(); } catch { return uuid(); } })();
+/** This page load's anonymous id (sent to checkout so the webhook can log the confirmed purchase against it). */
 export const funnelSessionId = () => SESSION;
 
 export type Utm = { utm_source: string | null; utm_medium: string | null; utm_campaign: string | null };

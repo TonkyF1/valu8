@@ -22,7 +22,7 @@ import { funnelDevice, funnelSessionId, track } from "@/lib/funnel";
 import { ev } from "@/lib/analytics";
 import { metaPixelLoaded } from "@/lib/metaPixel";
 import { getIntent, useIntent, type Intent } from "@/lib/intent";
-import { DIGITAL_CONSENT, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, PREMIUM_TITLE, includesFor } from "@/components/tesla/premium";
+import { AFTER_PAY, DIGITAL_CONSENT, MONEY_BACK, PREMIUM_CTA, PREMIUM_INCLUDES, PREMIUM_INCLUDES_BUYING, PREMIUM_NAME, PREMIUM_TITLE, includesFor } from "@/components/tesla/premium";
 import { CheckoutSheet } from "@/components/tesla/CheckoutSheet";
 import { CheckoutIncludes, CheckoutIntro, OPEN_CHECKOUT_EVENT } from "@/components/tesla/CheckoutParts";
 import { IntentSwitch } from "@/components/IntentSwitch";
@@ -61,27 +61,10 @@ const APPEARANCE: Appearance = {
 /** Already on the free result. */
 export const FREE_INCLUDES = ["Private sale estimate for your car", "Confidence level and the data behind it"];
 export const FREE_SUMMARY = "Already free: your private sale estimate, its confidence level and the data behind it. The report adds:";
-/** Exactly what the £2.99 report adds on top (everything below is in the paid report today). */
-export const REPORT_ADDS = [
-  "A suggested asking price for your advert",
-  "The lowest offer to accept, so you know when to say yes",
-  "The UK adverts we compared your car with",
-  "Your full MOT history, with repair cost bands for advisories",
-  "Strengths and watch points a buyer will spot, from your MOT record and photos",
-  "Where to sell, what to highlight and which documents to have ready",
-  "Ready-to-post advert text",
-  "A PDF of the Premium Report to keep or send to buyers",
-];
+/** Exactly what the £2.99 report adds on top: the one list every placement uses (premium.ts), so no card promises more than another. */
+export const REPORT_ADDS = PREMIUM_INCLUDES;
 /** Buying view of the same report (src/lib/buyerGuide.ts). */
-export const REPORT_ADDS_BUYING = [
-  "An estimated fair price for the car",
-  "A suggested opening offer and an indicative negotiation range",
-  "How the advertised asking price compares, if you add it",
-  "The UK adverts we compared the car with",
-  "Full MOT history, with repair cost bands for advisories",
-  "What to check, from the MOT record and mileage",
-  "A PDF of the report to keep",
-];
+export const REPORT_ADDS_BUYING = PREMIUM_INCLUDES_BUYING;
 export const reportAddsFor = (i: Intent) => (i === "buying" ? REPORT_ADDS_BUYING : REPORT_ADDS);
 /** Offer button. */
 export const REPORT_CTA = PREMIUM_CTA;
@@ -93,16 +76,25 @@ export function reportOfferLine({ isRange, intent = "selling" }: { isRange: bool
   return `${lead} and the lowest offer worth accepting, plus advert text ready to post.`;
 }
 
-/** Report preview. Every figure is an example, never the visitor's car, and is labelled as such. */
-const PREVIEW: { label: string; value: string; blur?: boolean }[] = [
-  { label: "Suggested asking price", value: "£4,950", blur: true },
-  { label: "Accept offers from", value: "£4,600", blur: true },
-  { label: "Comparable adverts", value: "12 similar cars, 3 shown, rest locked" },
-  { label: "MOT advisories to fix", value: "Front tyres, cost band shown when unlocked" },
-  { label: "Advert text", value: "First line visible, rest locked" },
-];
+/** Report preview. Every figure is an example, never the visitor's car, and is labelled as such. Nothing here is shown before paying. */
+const PREVIEW: Record<Intent, { label: string; value: string; blur?: boolean }[]> = {
+  selling: [
+    { label: "Suggested asking price", value: "£4,950", blur: true },
+    { label: "Lowest offer to accept", value: "£4,600", blur: true },
+    { label: "Closest UK adverts", value: "Listed with asking prices" },
+    { label: "MOT advisories", value: "Repair cost band for each" },
+    { label: "Advert text", value: "Ready to copy" },
+  ],
+  buying: [
+    { label: "Suggested opening offer", value: "£4,300", blur: true },
+    { label: "Negotiation range", value: "£4,300 – £4,750", blur: true },
+    { label: "Closest UK adverts", value: "Listed with asking prices" },
+    { label: "MOT advisories", value: "Repair cost band for each" },
+    { label: "Asking price check", value: "Add the advert price to compare" },
+  ],
+};
 
-function ReportPreview() {
+function ReportPreview({ intent }: { intent: Intent }) {
   return (
     <div className="rounded-xl border border-white/10 p-3 sm:p-4" style={{ background: "#1a1a1a" }} aria-label="Report preview with example figures">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -110,18 +102,18 @@ function ReportPreview() {
         <span className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider" style={{ background: "#FDE047", color: "#111111" }}>Example</span>
       </div>
       <dl className="divide-y divide-white/10 text-sm">
-        {PREVIEW.map((row) => (
+        {PREVIEW[intent].map((row) => (
           <div key={row.label} className="flex items-baseline justify-between gap-3 py-2">
             <dt className="opacity-80">{row.label}</dt>
             <dd className="text-right font-semibold tabular-nums">
-              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: "#FDE047" }}>Example:</span>
               <span className={row.blur ? "select-none blur-[5px]" : "opacity-90"} aria-hidden={row.blur ? true : undefined}>{row.value}</span>
               {row.blur && <span className="sr-only">hidden until unlocked</span>}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[11px] opacity-60">Example figures only, not your car. Your own figures appear when you unlock.</p>
+      <p className="mt-2 text-[11px] opacity-70">Example figures only, not your car. Your own figures appear when you unlock. If we have no close adverts or the latest MOT has no advisories, the report says so.</p>
+      <p className="mt-2 text-xs"><a href="/example-report" target="_blank" rel="noopener" className="underline underline-offset-2" style={{ color: "#00D6C8" }}>See an example report</a></p>
     </div>
   );
 }
@@ -144,6 +136,10 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
   // Stripe could not initialise the checkout (after we handed it a session): log the category once, never the message.
   const initError = checkoutState.type === "error" ? checkoutState.error : null;
   const initLogged = useRef(false);
+  // The payment form is on screen and usable (separate from "a session was created").
+  const ready = checkoutState.type === "success";
+  const readyLogged = useRef(false);
+  useEffect(() => { if (ready && !readyLogged.current) { readyLogged.current = true; ev("checkout_ready"); } }, [ready]);
   useEffect(() => {
     if (!initError || startFailed || initLogged.current || OWN_START_STOP.test(initError.message || "")) return;
     initLogged.current = true;
@@ -174,6 +170,8 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
   const confirm = async (opts?: { expressCheckoutConfirmEvent?: unknown }) => {
     setSubmitting(true);
     onError("");
+    // A pay attempt (the customer pressed Pay or approved a wallet), not a payment: purchases come only from the webhook.
+    ev("checkout_submit", { method: opts?.expressCheckoutConfirmEvent ? "wallet" : "card" });
     // The session is created with return_url (create-checkout-session), so confirm() must not send a returnUrl:
     // Stripe throws if both are set. confirmCheckout only adds ours if Stripe says the session has none.
     const outcome = await confirmCheckout(checkout, { expressCheckoutConfirmEvent: opts?.expressCheckoutConfirmEvent, returnUrl: () => returnUrlFor(valuationId) });
@@ -233,6 +231,7 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
       <p data-testid="money-back" className="flex items-start gap-2 rounded-xl border border-[#00D6C8]/25 bg-[#00D6C8]/[0.06] px-3 py-2.5 text-[13px] leading-snug text-[#F7F5F3]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00D6C8]" aria-hidden /> <span><b className="font-semibold">Money-back promise.</b> {MONEY_BACK}</span>
       </p>
+      <p data-testid="after-pay" className="text-center text-[13px] leading-snug text-[#F7F5F3]">{AFTER_PAY}</p>
       <p data-testid="digital-consent" className="text-center text-[12px] leading-snug text-[#CFCFCF]">
         {DIGITAL_CONSENT} <a href="/terms#refunds" target="_blank" rel="noopener" className="underline underline-offset-2 text-[#F7F5F3]">Refunds and cancellation</a>
       </p>
@@ -292,6 +291,8 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
       setStartFailed(true);
       throw new Error("no client secret");
     }
+    // A session exists on Stripe (new or the reused open one). Still not a purchase.
+    ev("checkout_session_created", { reused: d?.reused === true, intent });
     return d.clientSecret as string;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valuationId, attempt]);
@@ -392,7 +393,7 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
             <h2 className="mt-1 text-xl font-bold md:text-2xl">{locked ? "Your valuation and the plan to go with it." : "Know what to do with that valuation."}</h2>
             <p className="mt-2 text-sm opacity-90">{intent === "buying"
               ? locked ? "The report gives you the valuation and turns it into buying guidance: a fair price, an opening offer, a negotiation range and how the asking price compares." : "Your free valuation shows what the car could be worth. The report turns it into buying guidance: a fair price, an opening offer, a negotiation range and how the asking price compares."
-              : locked ? "The report gives you the valuation, what to ask, the lowest offer to accept and what to fix first." : "Your free valuation shows what the car could be worth. The report shows what to ask, the lowest offer to accept and what to fix first."}</p>
+              : locked ? "The report gives you the valuation, what to ask, the lowest offer to accept and what a buyer will spot." : "Your free valuation shows what the car could be worth. The report shows what to ask, the lowest offer to accept and what a buyer will spot."}</p>
           </div>
           <div className="flex flex-col items-stretch gap-2 sm:max-w-sm">
             <button
@@ -417,7 +418,7 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
               <ul className="grid gap-1 text-sm opacity-90">
                 {reportAddsFor(intent).map((b) => (<li key={b} className="flex gap-2"><span style={{ color: "#00D6C8" }}>✓</span>{b}</li>))}
               </ul>
-              <ReportPreview />
+              <ReportPreview intent={intent} />
             </div>
           </details>
           <a href="#share-valuation" className="text-center text-xs font-medium underline underline-offset-2" style={{ color: "#00D6C8" }}>Or share with a friend. When they value their car, your Premium Report is free.</a>
@@ -435,8 +436,13 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
   );
 }
 
-/** Webhook-backed entitlement (report_purchases). */
-export async function fetchReportPaid(valuationId: string): Promise<boolean> {
+export type ReportEntitlement = { paid: boolean; via?: "purchase" | "referral" };
+/** Server entitlement: a webhook-written purchase (report_purchases) or a redeemed referral. Never the return URL. */
+export async function fetchReportEntitlement(valuationId: string): Promise<ReportEntitlement> {
   const { data } = await supabase.functions.invoke("report-entitlement", { body: { valuationId } });
-  return !!(data as any)?.paid;
+  const d = data as any;
+  return d?.paid ? { paid: true, via: d.via === "referral" ? "referral" : "purchase" } : { paid: false };
+}
+export async function fetchReportPaid(valuationId: string): Promise<boolean> {
+  return (await fetchReportEntitlement(valuationId)).paid;
 }

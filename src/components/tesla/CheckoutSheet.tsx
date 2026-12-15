@@ -29,10 +29,12 @@ export function CheckoutSheet({ title, label, onClose, children }: { title: stri
 
   // Page locked behind the sheet; opens scrolled to its top with focus on the dialog (no page jump).
   useEffect(() => {
+    // Remember what opened the sheet so keyboard and screen-reader users land back on it when it closes.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const unlock = lockBodyScroll();
     if (body.current) body.current.scrollTop = 0;
     panel.current?.focus({ preventScroll: true });
-    return unlock;
+    return () => { unlock(); if (opener && document.contains(opener)) { try { opener.focus({ preventScroll: true }); } catch { /* ignore */ } } };
   }, []);
 
   // Escape closes.
@@ -82,7 +84,7 @@ export function CheckoutSheet({ title, label, onClose, children }: { title: stri
   return (
     <div ref={overlay} className={`t8-checkout${closing ? " t8-co-out" : ""}`} data-testid="checkout-sheet"
       onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div ref={panel} className="t8-checkout-in" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+      <div ref={panel} className="t8-checkout-in" role="dialog" aria-modal="true" aria-label={label} aria-describedby={titleId} tabIndex={-1}>
         <div className="t8-co-head" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <div className="t8-co-grab" aria-hidden />
           <div className="t8-co-bar">

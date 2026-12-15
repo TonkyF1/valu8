@@ -1,14 +1,28 @@
 /** Small, Stripe-free pieces of the checkout sheet, shared by the homepage flow and the report page. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Intent } from "@/lib/intent";
 import { evidenceChips, isLowConfidence, type ResultEvidence } from "@/lib/resultEvidence";
 import { IntentSwitch } from "@/components/IntentSwitch";
-import { LOCKED_ROWS, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, includesFor } from "./premium";
+import { track } from "@/lib/funnel";
+import { LOCKED_ROWS, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, advertsTick, includesFor, unlockLine } from "./premium";
+
+/** offer_view once the offer itself is on screen (every placement, so a click is never counted without a view). */
+export function useOfferView(ref: RefObject<HTMLElement>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([en]) => { if (en?.isIntersecting) { track("offer_view"); io.disconnect(); } }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+}
 
 /** One compact line above the wallets: the car and the price. Kept short so Apple Pay / Google Pay sit on the first screen. */
-export function CheckoutIntro({ car, carSrc }: { car?: { name: string; registration?: string | null }; carSrc?: string; intent?: Intent }) {
-  if (!car) return null;
+export function CheckoutIntro({ car, carSrc, intent }: { car?: { name: string; registration?: string | null }; carSrc?: string; intent?: Intent }) {
+  const unlocks = intent ? <p className="t8-co-unl" data-testid="checkout-unlocks">{unlockLine(intent)}</p> : null;
+  if (!car) return unlocks;
   return (
+    <>
     <div className="t8-co-car t8-co-car-slim" style={carSrc ? undefined : { paddingLeft: 14 }} data-testid="checkout-car">
       {carSrc && <img src={carSrc} alt="" width={64} height={36} />}
       <div className="t8-co-tx">
@@ -17,6 +31,8 @@ export function CheckoutIntro({ car, carSrc }: { car?: { name: string; registrat
       </div>
       <div className="t8-co-pr">£2.99</div>
     </div>
+    {unlocks}
+    </>
   );
 }
 
@@ -44,8 +60,10 @@ export const OPEN_CHECKOUT_EVENT = "v8:open-checkout";
  */
 export function PriceUnlock({ intent, onUnlock, where, rows: count = 3 }: { intent: Intent; onUnlock: () => void; where: "home" | "report"; rows?: number }) {
   const rows = LOCKED_ROWS[intent].slice(0, count);
+  const box = useRef<HTMLDivElement>(null);
+  useOfferView(box);
   return (
-    <div className="v8-pu" data-testid="price-unlock" data-where={where}>
+    <div ref={box} className="v8-pu" data-testid="price-unlock" data-where={where}>
       <ul className="v8-pu-rows" aria-label={`In your ${PREMIUM_NAME}`}>
         {rows.map((r) => (
           <li key={r.label}>
@@ -86,7 +104,7 @@ const PREVIEW: Record<Intent, { title: string; cells: [string, string]; ad: stri
     title: "Know what to ask, and the lowest offer to accept.",
     cells: ["Suggested asking price", "Lowest offer to accept"],
     ad: "Ready-to-post advert",
-    ticks: ["MOT advisory repair-cost bands", "What a buyer will spot", "PDF report to keep"],
+    ticks: ["Repair cost bands for MOT advisories", "What a buyer will spot", "PDF report to keep"],
   },
   buying: {
     title: "Know what to pay, and where to open.",
@@ -106,9 +124,11 @@ const LockIcon = () => (
  */
 export function PremiumPreview({ intent, onUnlock, adverts }: { intent: Intent; onUnlock: () => void; adverts?: number | null }) {
   const c = PREVIEW[intent];
-  const ticks = [adverts ? `The ${adverts.toLocaleString("en-GB")} UK adverts we compared it with` : "The UK adverts we compared it with", ...c.ticks];
+  const ticks = [advertsTick(adverts), ...c.ticks];
+  const box = useRef<HTMLDivElement>(null);
+  useOfferView(box);
   return (
-    <div className="v8-pu v8-pp" data-testid="price-unlock" data-where="home">
+    <div ref={box} className="v8-pu v8-pp" data-testid="price-unlock" data-where="home">
       <div className="v8-pp-card">
         <div className="v8-pp-eb">Premium Report · £2.99</div>
         <h2 className="v8-pp-h">{c.title}</h2>

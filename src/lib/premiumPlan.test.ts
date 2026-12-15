@@ -81,7 +81,8 @@ describe("Premium Report PDF (certificate)", () => {
     expect(pdfText).toContain("-20%");
     expect(all).toContain("MOT HISTORY (DVSA)");
     expect(pdfText).toContain("Fail");
-    expect(all).toContain("UK ADVERTS WE COMPARED (2)");
+    expect(all).toContain("THE 2 CLOSEST UK ADVERTS WE COMPARED");
+    expect(all).toContain("not sold prices");
     expect(all).toMatch(/Page 1 of 2/);
     expect(all).toContain("Valu8 Premium Report · Ref V8-F6B441DC · valu8.uk");
     expect(all).not.toMatch(/Marketplace/);

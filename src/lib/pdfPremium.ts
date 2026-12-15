@@ -5,9 +5,12 @@ import { askingFor } from "@/lib/intent";
 import { normaliseReportPricing, displayPrivateRange } from "@/lib/askingPrice";
 import { buyerGuide, compareAsking, diffLine, VERDICT_COPY, buyerChecks } from "@/lib/buyerGuide";
 import { reportRef, sellerPlan } from "@/lib/premiumPlan";
+import { ADVERTS_ARE_ASKING } from "@/components/tesla/premium";
 import { analyseMileage, estimateUlez, estimateVed, summariseAdvisoryCosts } from "../../supabase/functions/_shared/insights";
 
 interface VehicleInfo { id?: string; make: string; model: string; year: number; mileage: number; registration: string | null; created_at: string; photo_urls?: string[] }
+/** Same fallback list as the online report (PremiumView DEFAULT_DOCUMENTS). */
+const SELLER_DOCUMENTS = ["V5C logbook in your name", "Current MOT certificate", "Service history and receipts", "Both keys, if you have them"];
 type RGB = [number, number, number];
 const INK: RGB = [17, 17, 17];
 const NIGHT: RGB = [11, 11, 11];
@@ -45,6 +48,8 @@ export interface PremiumPdfOpts {
   /** "What moved your price" rows, as shown on the report page. */
   movers?: { label: string; pct?: number | null }[];
   confidence?: string | null;
+  /** How many UK adverts the price was worked out from (the PDF lists only the closest few). */
+  advertsTotal?: number | null;
   issuedAt?: Date;
 }
 
@@ -140,10 +145,11 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
 
   // Comparable adverts
   const comps = (r.comparableListings ?? []).filter((c) => c && c.price > 0).slice(0, 8);
+  const total = typeof opts.advertsTotal === "number" && opts.advertsTotal > comps.length ? opts.advertsTotal : null;
   if (comps.length) {
-    y = need(y, 40 + comps.length * 17);
-    y = head(`UK adverts we compared (${comps.length})`, y);
-    font("bold", 7.5, MUTED); doc.text("CAR", m, y); doc.text("MILES", m + 300, y); doc.text("ASKING", W - m, y, { align: "right" }); y += 13;
+    y = need(y, 52 + comps.length * 17);
+    y = head(`The ${comps.length} closest UK ${comps.length === 1 ? "advert" : "adverts"} we compared`, y);
+    font("bold", 7.5, MUTED); doc.text("CAR", m, y); doc.text("MILES", m + 300, y); doc.text("ASKING PRICE", W - m, y, { align: "right" }); y += 13;
     for (const c of comps) {
       font("normal", 9.5); doc.text(`${c.year} ${c.trim ?? ""}`.trim().slice(0, 48), m, y);
       doc.text(c.mileage ? c.mileage.toLocaleString("en-GB") : "-", m + 300, y);
@@ -151,7 +157,11 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
       doc.setDrawColor(...LINE); doc.setLineWidth(0.4); doc.line(m, y + 5, W - m, y + 5);
       y += 17;
     }
-    font("normal", 8, MUTED); doc.text("Advertised prices. Cars usually sell for a little less than they're advertised at.", m, y + 4);
+    y = para(`${total ? `The price was worked out from ${total.toLocaleString("en-GB")} UK adverts; these are the closest in age and mileage. ` : ""}${ADVERTS_ARE_ASKING}`, y + 4, cw, 8, MUTED);
+  } else {
+    y = need(y, 50);
+    y = head("UK adverts we compared", y);
+    y = para(`${total ? `The price was worked out from ${total.toLocaleString("en-GB")} UK adverts, but none were close enough to this car's age and mileage to list here.` : "We didn't find adverts close enough to this car to list here. The confidence level reflects how much evidence the price has."} We never show made-up adverts or sold prices.`, y, cw, 9, MUTED);
   }
 
   // ---- Page 2: MOT, mileage, tax/ULEZ, photos, checklist
@@ -215,8 +225,9 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
   y = head(buying ? "Before you buy" : "Before you sell", y);
   const list = buying
     ? [...buyerChecks(r.watchPoints), "Check the V5C logbook matches the seller and the car.", "Check the service history supports the mileage on the MOT record.", "Check for outstanding safety recalls on GOV.UK."]
-    : [...(r.recommendations?.highlights ?? []).slice(0, 3).map((h) => `Highlight: ${h}`), ...(r.recommendations?.documents ?? []).slice(0, 4).map((d) => `Have ready: ${d}`)];
-  for (const b of list.slice(0, 8)) { y = need(y, 14); y = para(`•  ${b}`, y, cw, 9.5); }
+    : [...(r.watchPoints ?? []).slice(0, 3).map((w) => `A buyer will spot: ${w}`), ...(r.recommendations?.highlights ?? []).slice(0, 3).map((h) => `Highlight: ${h}`),
+      ...((r.recommendations?.documents ?? []).length ? r.recommendations!.documents : SELLER_DOCUMENTS).slice(0, 4).map((d) => `Have ready: ${d}`)];
+  for (const b of list.slice(0, 12)) { y = need(y, 14); y = para(`•  ${b}`, y, cw, 9.5); }
 
   // Footer on every page
   const n = doc.getNumberOfPages();

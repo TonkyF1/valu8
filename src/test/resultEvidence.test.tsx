@@ -44,7 +44,9 @@ describe("premium preview", () => {
     expect(box.textContent).toContain(MONEY_BACK);
     expect(box.textContent).toContain("£0,000");
     expect(box.textContent).not.toMatch(/£[1-9]\d{0,2},\d{3}/);
-    expect(box.textContent).toContain("The 1,091 UK adverts we compared it with");
+    // The report lists the closest few adverts, never all 1,091, so the offer must not promise the full list.
+    expect(box.textContent).toContain("The closest matches from the 1,091 UK adverts we checked");
+    expect(box.textContent).not.toContain("The 1,091 UK adverts we compared it with");
   });
   it("is wired on the home result with a sticky bar", () => {
     const flow = readFileSync("src/components/tesla/TeslaFlow.tsx", "utf8");

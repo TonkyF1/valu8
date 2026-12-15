@@ -918,7 +918,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             <Suspense fallback={<div className="t8-co-wait" role="status" aria-live="polite">Loading secure checkout…</div>}>
             <ElementsCheckout valuationId={valuationId} email={user?.email || undefined} onPaid={() => navigate(`/valuation/${valuationId}?intent=${getIntent()}`, { replace: viewOf(locRef.current.state) === "checkout" })} onClose={close}
               title={PREMIUM_TITLE} hideHeader
-              intro={lookup ? <CheckoutIntro car={{ name, registration: lookup.registration ? fmtReg(lookup.registration) : null }} carSrc={carSrc} /> : undefined}
+              intro={lookup ? <CheckoutIntro car={{ name, registration: lookup.registration ? fmtReg(lookup.registration) : null }} carSrc={carSrc} intent={intent} /> : undefined}
               after={<CheckoutIncludes intent={intent} />} />
             </Suspense>
           ); }}

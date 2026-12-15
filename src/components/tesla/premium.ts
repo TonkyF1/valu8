@@ -19,9 +19,9 @@ export const PREMIUM_INCLUDES = [
   "The lowest offer to accept",
   "Advert text ready to post",
   "A PDF of the report to keep",
-  "The UK adverts we compared the car with",
-  "Repair cost bands for the MOT advisories",
-  "What a buyer will spot, from the MOT record and photos",
+  "The closest UK adverts we compared your car with, and their asking prices",
+  "Repair cost bands for any advisories on the latest MOT",
+  "What a buyer will spot, from the MOT record and any photos you add",
   "Selling tips: where to sell, what to highlight, documents to have ready",
 ];
 
@@ -31,11 +31,24 @@ export const PREMIUM_INCLUDES_BUYING = [
   "A suggested opening offer",
   "An indicative negotiation range",
   "How the advertised asking price compares",
-  "The UK adverts we compared the car with",
-  "Repair cost bands for the MOT advisories",
+  "The closest UK adverts we compared the car with, and their asking prices",
+  "Repair cost bands for any advisories on the latest MOT",
   "What to check, from the MOT record and mileage",
   "A PDF of the report to keep",
 ];
+
+/** Under every list of comparable adverts: they are adverts, never completed sales. */
+export const ADVERTS_ARE_ASKING = "These are asking prices from adverts, not sold prices. Cars usually sell for a little less than they're advertised at.";
+/** Offer tick for the adverts, with the real count when the valuation has one. The report lists the closest few, never all of them. */
+export const advertsTick = (n?: number | null) => (n && n > 0
+  ? `The closest matches from the ${n.toLocaleString("en-GB")} UK adverts we checked`
+  : "The closest UK adverts we compared it with");
+/** One line above the payment buttons: exactly what this payment unlocks. */
+export const unlockLine = (i: Intent) => (i === "buying"
+  ? "Unlocks for this car: opening offer, negotiation range, asking price check and PDF."
+  : "Unlocks for this car: asking price, lowest offer to accept, advert text and PDF.");
+/** What happens after paying (true for guests and accounts: the report page re-checks the payment and opens). */
+export const AFTER_PAY = "Your report opens on this page as soon as the payment is confirmed. No account needed.";
 
 export const includesFor = (i: Intent) => (i === "buying" ? PREMIUM_INCLUDES_BUYING : PREMIUM_INCLUDES);
 
