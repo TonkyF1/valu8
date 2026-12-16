@@ -7,10 +7,11 @@
 // State: data/listings/listings.csv.gz (one row per listing, first_seen/last_seen/status) and an
 // append-only observation log data/listings/daily/YYYY-MM-DD.csv.gz (source,listing_id,price).
 // Env: MAX_PAGES (Gumtree page budget, default 400), DELAY_MS (default 4000), DELIST_DAYS (default 14),
-//      EBAY_MAX_ITEMS (default 1500), SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (optional upsert).
+//      EBAY_MAX_ITEMS (default 1500), SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (market_listings sync, see market_sync.mjs).
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { syncMarketListings } from "./market_sync.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const DIR = path.join(ROOT, "data/listings");
@@ -270,25 +271,6 @@ export function merge(master, seen, today = TODAY, delistDays = DELIST_DAYS) {
   return { rows: [...byKey.values()], newBySource: stats };
 }
 
-async function supabaseUpsert(rows) {
-  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) { console.log("supabase: SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY not set - skipped"); return; }
-  const H = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
-  const probe = await fetch(`${url}/rest/v1/market_listings?select=*&limit=1`, { headers: H });
-  if (!probe.ok) { console.log("supabase: market_listings not available (", probe.status, ") - skipped"); return; }
-  const pre = { gumtree: "gt", ebay: "eb" };
-  const map = (r) => ({
-    id: (pre[r.source] ?? r.source) + r.listing_id, source: r.source, source_url: r.url, make: r.make, model: r.model, variant: r.trim,
-    year: +r.year, mileage: +r.mileage || 0, fuel: r.fuel, gearbox: r.gearbox, seller: r.seller_type, price: +r.price, location: r.location,
-    flags: { status: r.status, sold_price_inferred: +r.sold_price_inferred || null, body: r.body, engine_cc: +r.engine_cc || null },
-    listed_on: r.first_seen, last_seen: r.last_seen,
-  });
-  for (let i = 0; i < rows.length; i += 500) {
-    const r = await fetch(`${url}/rest/v1/market_listings?on_conflict=id`, { method: "POST", headers: { ...H, Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows.slice(i, i + 500).map(map)) });
-    if (!r.ok) { console.log("supabase upsert failed", r.status, (await r.text()).slice(0, 300)); return; }
-  }
-  console.log("supabase: upserted", rows.length);
-}
 
 // Seed files pushed through text-only tooling arrive as base64 (*.gz.b64); turn them into real .gz once.
 export function unpackB64(dir = DIR) {
@@ -301,6 +283,9 @@ export function unpackB64(dir = DIR) {
 }
 
 async function main() {
+  // This deep crawl uses gumtree.com/search?... URLs, which gumtree.com/robots.txt disallows (Disallow: /search and multi-param queries),
+  // and Gumtree bot-challenges it after ~10 pages. The scheduled harvest is collect_fresh.mjs (robots-checked). Kept only for explicit one-off use.
+  if (process.env.ALLOW_SEARCH_CRAWL !== "1") { console.error("collect.mjs: deep /search crawl is disabled (robots.txt disallows it). Use scripts/harvest/collect_fresh.mjs, or set ALLOW_SEARCH_CRAWL=1 knowingly."); process.exit(2); }
   unpackB64();
   for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { console.error(sig, "- stopping crawl and saving"); STOP = true; });
   const master = readGz(MASTER), seen = [], perSource = {};
@@ -318,6 +303,6 @@ async function main() {
   console.log(JSON.stringify(summary));
   fs.appendFileSync(path.join(DIR, "runs.jsonl"), JSON.stringify(summary) + "\n");
   const changed = rows.filter((r) => r.last_seen === TODAY || r.status === "delisted");
-  await supabaseUpsert(changed.filter((r) => r.status !== "duplicate" && r.model && +r.year && +r.price > 0));
+  if (process.env.SUPABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY) await syncMarketListings(changed);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) main().catch((e) => { console.error(e); process.exit(1); });

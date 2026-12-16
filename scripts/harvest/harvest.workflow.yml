@@ -1,0 +1,114 @@
+name: Harvest listings
+
+# Fresh-listings harvest into public.market_listings. Every 4 hours (a ~20 minute polite run each time, 8-13 s between requests,
+# robots.txt-checked; see scripts/harvest/collect_fresh.mjs). Weekly (Sunday) rebuild of ownCompsData.ts gated on held-out error.
+# History: the old daily job crawled gumtree.com/search?... (disallowed by robots.txt, bot-challenged after ~10 pages) and printed
+# "supabase ... skipped" because the repo secrets were never set, so market_listings was not fed from here and the run stayed green.
+# Now a missing secret, a failed write or a stale table FAILS the run (GitHub emails the repo owner on a failed scheduled run).
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+    - cron: "30 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "harvest | rebuild | both | backfill (push repo-master rows seen since 'since' to market_listings)"
+        default: harvest
+      since:
+        description: "backfill only: YYYY-MM-DD"
+        default: "2026-12-02"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: harvest
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    if: github.event_name == 'workflow_dispatch' && (inputs.job == 'harvest' || inputs.job == 'both') || github.event_name == 'schedule' && github.event.schedule != '30 4 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Collect fresh listings and push them to market_listings
+        id: collect
+        env:
+          MAX_MINUTES: 20
+          DELAY_MS: 8000
+          CHALLENGE_MAX: 2
+          CHALLENGE_PAUSE_MIN: 3
+        run: |
+          set +e
+          node scripts/harvest/collect_fresh.mjs
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 3 = Gumtree served a bot challenge / 403 (never solved or bypassed): not a crash, the freshness check below decides.
+          # 4 = could not write market_listings: fail after the data commit step below has saved the data.
+          if [ "$rc" = "3" ]; then echo "::warning::Gumtree bot challenge / 403 - run stopped early (see freshness check)"; fi
+          if [ "$rc" != "0" ] && [ "$rc" != "3" ] && [ "$rc" != "4" ]; then exit "$rc"; fi
+      - name: Commit data
+        if: always()
+        run: |
+          git config user.name "valu8-harvest-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A data/listings
+          git diff --cached --quiet || git commit -m "data: listings harvest $(date -u +%F-%H%M) [skip ci]"
+          git pull --rebase && git push
+      - name: Fail loudly if market_listings is not being fed
+        if: always()
+        env:
+          MAX_STALE_DAYS: 3
+        run: |
+          node scripts/harvest/market_sync.mjs check
+          if [ "${{ steps.collect.outputs.rc }}" = "4" ]; then echo "::error::market_listings write failed in the collect step"; exit 1; fi
+
+  backfill:
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'backfill'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/harvest/market_sync.mjs backfill --since="${{ inputs.since }}"
+
+  rebuild:
+    if: github.event_name == 'workflow_dispatch' && (inputs.job == 'rebuild' || inputs.job == 'both') || github.event.schedule == '30 4 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Rebuild + held-out gate
+        id: rb
+        run: |
+          bash scripts/owncomps/rebuild.sh | tee /tmp/rebuild.log
+      - name: Tests
+        run: deno test -A --node-modules-dir=none supabase/functions/_shared/
+      - name: Commit if accepted
+        run: |
+          if grep -q '^ACCEPTED' /tmp/rebuild.log; then
+            git config user.name "valu8-harvest-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add supabase/functions/_shared/ownCompsData.ts scripts/owncomps/last_eval.json
+            git diff --cached --quiet || git commit -m "own-comps: weekly data rebuild (held-out median not worse)"
+            git pull --rebase && git push
+          fi
