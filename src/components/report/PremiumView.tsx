@@ -136,7 +136,10 @@ export function PremiumView(props: Props) {
 
   // "Report opened" for the funnel: once per page load, and only for a real unlock (never the free view).
   const openedVia = props.openedVia;
-  useEffect(() => { if (openedVia && !isShared) ev("premium_report_opened", { via: openedVia, intent }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [openedVia, isShared]);
+  useEffect(() => {
+    if (openedVia && !isShared) ev("premium_report_opened", { via: openedVia, intent });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedVia, isShared]);
 
   const sections = PREMIUM_SECTIONS.filter((s) =>
     (s.id !== "p-spot" || showSpots) && (s.id !== "p-photos" || photos) && (s.id !== "p-advert" || showAdvert));

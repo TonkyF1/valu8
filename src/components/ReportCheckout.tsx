@@ -4,9 +4,7 @@
  * webhook-written report_purchases row (report-entitlement), never from the return URL.
  */
 import { FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-// "/pure" defers injecting js.stripe.com until loadStripe() is first called (checkout only), instead of on import on every page.
-import { loadStripe } from "@stripe/stripe-js/pure";
-import type { Appearance } from "@stripe/stripe-js";
+import type { Appearance, StripeCheckoutExpressCheckoutElementOptions } from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
   ContactDetailsElement,
@@ -16,11 +14,11 @@ import {
 } from "@stripe/react-stripe-js/checkout";
 import { Lock, ShieldCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { STRIPE_PUBLISHABLE_KEY } from "@/config/stripePublic";
 import { useAuth } from "@/contexts/AuthContext";
-import { funnelDevice, funnelSessionId, track } from "@/lib/funnel";
+import { track } from "@/lib/funnel";
+// Stripe.js ("/pure": js.stripe.com only loads once loadStripe() is called) and the checkout session are prepared ahead of the tap: see checkoutPrefetch.ts.
+import { STRIPE_PK as PK, createCheckoutSession, getStripe, prefetchCheckout, prefetchOnIntent, PREFETCH_CHECKOUT_EVENT, rememberCheckoutSession, rememberedCheckoutSession, takePreparedSession, warmStripe } from "@/lib/checkoutPrefetch";
 import { ev } from "@/lib/analytics";
-import { metaPixelLoaded } from "@/lib/metaPixel";
 import { getIntent, useIntent, type Intent } from "@/lib/intent";
 import { AFTER_PAY, DIGITAL_CONSENT, MONEY_BACK, PREMIUM_CTA, PREMIUM_INCLUDES, PREMIUM_INCLUDES_BUYING, PREMIUM_NAME, PREMIUM_TITLE, includesFor } from "@/components/tesla/premium";
 import { CheckoutSheet } from "@/components/tesla/CheckoutSheet";
@@ -28,11 +26,7 @@ import { CheckoutIncludes, CheckoutIntro, OPEN_CHECKOUT_EVENT } from "@/componen
 import { IntentSwitch } from "@/components/IntentSwitch";
 import { checkoutErrorProps, checkoutStartErrorProps, confirmCheckout, needsReturnUrl, type CheckoutErrorProps } from "@/lib/checkoutConfirm";
 
-export { needsReturnUrl };
-
-const PK = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined) || STRIPE_PUBLISHABLE_KEY;
-let stripePromise: ReturnType<typeof loadStripe> | null = null;
-const getStripe = () => (stripePromise ??= PK ? loadStripe(PK) : Promise.resolve(null));
+export { needsReturnUrl, rememberedCheckoutSession, rememberCheckoutSession };
 
 const INTER_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
 
@@ -57,6 +51,22 @@ const APPEARANCE: Appearance = {
     },
   },
 };
+
+/**
+ * Apple Pay / Google Pay options. No "layout" on purpose: Stripe's published types require it, but its runtime rejects
+ * every shape ({ overflow: "auto" } was logged as "Invalid value for elements.create('expressCheckout' ...)", and
+ * "auto" or { type } are refused by createExpressCheckoutElement), while leaving it out uses the default and logs nothing.
+ * So the options are typed through a cast.
+ */
+const EXPRESS_OPTIONS = {
+  buttonType: { applePay: "buy", googlePay: "pay" },
+  buttonTheme: { applePay: "white-outline", googlePay: "white" },
+  buttonHeight: 48,
+  paymentMethodOrder: ["apple_pay", "google_pay"],
+  // Apple Pay / Google Pay only. "always" shows the button on a supported device even before a
+  // card is saved in the wallet; Link, Klarna, Amazon Pay and PayPal never show here.
+  paymentMethods: { applePay: "always", googlePay: "always", link: "never", klarna: "never", amazonPay: "never", paypal: "never" },
+} as unknown as StripeCheckoutExpressCheckoutElementOptions;
 
 /** Already on the free result. */
 export const FREE_INCLUDES = ["Private sale estimate for your car", "Confidence level and the data behind it"];
@@ -123,6 +133,9 @@ function returnUrlFor(valuationId: string): string {
   return `${origin}/valuation/${valuationId}?session_id={CHECKOUT_SESSION_ID}&intent=${getIntent()}`;
 }
 
+/** How long Stripe's form may take to get ready. After this Pay is switched on anyway (confirm() shows a calm error if the form really is not there) and Try again is offered, so nobody is stuck on a dead button. */
+export const PAYMENT_SLOW_MS = 20_000;
+
 /** Shown when confirm() throws: those messages are written for developers, never for a customer. */
 export const CHECKOUT_CONFIRM_ERROR = "We couldn't take the payment. You haven't been charged. Please try again.";
 /** Our own fetchClientSecret outcomes (already handled above the form), not a Stripe failure to log. */
@@ -136,10 +149,23 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
   // Stripe could not initialise the checkout (after we handed it a session): log the category once, never the message.
   const initError = checkoutState.type === "error" ? checkoutState.error : null;
   const initLogged = useRef(false);
-  // The payment form is on screen and usable (separate from "a session was created").
-  const ready = checkoutState.type === "success";
+  // Pay stays off until Stripe's PaymentElement says it is mounted and usable (separate from "a session was created").
+  // Pressing it earlier makes confirm() throw "Payment Element is mounted and the ready event has been emitted".
+  const [paymentReady, setPaymentReady] = useState(false);
   const readyLogged = useRef(false);
-  useEffect(() => { if (ready && !readyLogged.current) { readyLogged.current = true; ev("checkout_ready"); } }, [ready]);
+  // Safety net: some runs never get Stripe's ready event. After PAYMENT_SLOW_MS Pay is switched on anyway and a calm
+  // "taking longer" note with Try again (a fresh Stripe session) appears; checkout_ready_timeout is logged once.
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (paymentReady) { setSlowLoad(false); return; }
+    const t = setTimeout(() => { setSlowLoad(true); ev("checkout_ready_timeout"); }, PAYMENT_SLOW_MS);
+    return () => clearTimeout(t);
+  }, [paymentReady]);
+  const canPay = paymentReady || slowLoad;
+  const onPaymentReady = () => {
+    setPaymentReady(true);
+    if (!readyLogged.current) { readyLogged.current = true; ev("checkout_ready"); }
+  };
   useEffect(() => {
     if (!initError || startFailed || initLogged.current || OWN_START_STOP.test(initError.message || "")) return;
     initLogged.current = true;
@@ -185,7 +211,7 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || !canPay) return;
     await confirm();
   };
 
@@ -199,16 +225,7 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
             setExpressReady(!!methods && Object.values(methods).some(Boolean));
           }}
           onConfirm={(event) => { void confirm({ expressCheckoutConfirmEvent: event }); }}
-          options={{
-            buttonType: { applePay: "buy", googlePay: "pay" },
-            buttonTheme: { applePay: "white-outline", googlePay: "white" },
-            buttonHeight: 48,
-            layout: { overflow: "auto" },
-            paymentMethodOrder: ["apple_pay", "google_pay"],
-            // Apple Pay / Google Pay only. "always" shows the button on a supported device even before a
-            // card is saved in the wallet; Link, Klarna, Amazon Pay and PayPal never show here.
-            paymentMethods: { applePay: "always", googlePay: "always", link: "never", klarna: "never", amazonPay: "never", paypal: "never" },
-          }}
+          options={EXPRESS_OPTIONS}
         />
         <div className="relative my-3 text-center text-xs uppercase tracking-wider opacity-50">
           <span className="relative z-10 bg-[#111111] px-3">Or pay with card</span>
@@ -218,16 +235,28 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
 
       <ContactDetailsElement />
       {/* Card form only: wallets are the buttons above, Link is off (session is card-only too). */}
-      <PaymentElement options={{ layout: "tabs", wallets: { applePay: "never", googlePay: "never", link: "never" } }} />
+      <PaymentElement onReady={onPaymentReady} options={{ layout: "tabs", wallets: { applePay: "never", googlePay: "never", link: "never" } }} />
 
       <button
         type="submit"
-        disabled={submitting}
-        className="flex w-full min-h-[48px] items-center justify-center rounded-xl px-6 text-base font-semibold transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047] disabled:opacity-60"
+        disabled={submitting || !canPay}
+        aria-busy={!canPay}
+        data-ready={paymentReady ? "true" : "false"}
+        className="flex w-full min-h-[48px] items-center justify-center gap-2.5 rounded-xl px-6 text-base font-semibold transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047] disabled:opacity-60 disabled:hover:brightness-100"
         style={{ background: "#00D6C8", color: "#111111" }}
       >
-        {submitting ? "Processing…" : "Pay £2.99"}
+        {submitting ? "Processing…" : !canPay ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#111111]/70 border-t-transparent" aria-hidden />
+            Loading secure checkout…
+          </>
+        ) : "Pay £2.99"}
       </button>
+      {slowLoad && !paymentReady && (
+        <p role="status" data-testid="checkout-slow" className="text-center text-[13px] leading-snug text-[#CFCFCF]">
+          Taking longer than usual{onRetry ? <>. <button type="button" className="font-semibold underline underline-offset-2" style={{ color: "#00D6C8" }} onClick={onRetry}>Try again</button></> : ""}. Check your connection. You haven't been charged.
+        </p>
+      )}
       <p data-testid="money-back" className="flex items-start gap-2 rounded-xl border border-[#00D6C8]/25 bg-[#00D6C8]/[0.06] px-3 py-2.5 text-[13px] leading-snug text-[#F7F5F3]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00D6C8]" aria-hidden /> <span><b className="font-semibold">Money-back promise.</b> {MONEY_BACK}</span>
       </p>
@@ -240,18 +269,6 @@ function CheckoutForm({ valuationId, onError, onRetry, startFailed = false }: { 
       </p>
     </form>
   );
-}
-
-/** Last checkout session per valuation and view (this tab only), so reopening the sheet reuses it while it is still open. */
-const SESSION_KEY = (valuationId: string, intent: string) => `v8_co_${valuationId}_${intent}`;
-export function rememberedCheckoutSession(valuationId: string, intent: string): string | null {
-  try { const v = sessionStorage.getItem(SESSION_KEY(valuationId, intent)); return v && /^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(v) ? v : null; } catch { return null; }
-}
-export function rememberCheckoutSession(valuationId: string, intent: string, sessionId: unknown) {
-  try {
-    if (typeof sessionId === "string" && sessionId) sessionStorage.setItem(SESSION_KEY(valuationId, intent), sessionId);
-    else sessionStorage.removeItem(SESSION_KEY(valuationId, intent));
-  } catch { /* private mode: just make a new session */ }
 }
 
 export const CHECKOUT_START_ERROR = "We couldn't open the secure checkout. Check your connection and try again. You haven't been charged.";
@@ -271,17 +288,11 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
     // customer_email, or Elements throws "You cannot update the email…".
     track("checkout_start");
     track("report_checkout");
-    let data: unknown = null; let fnErr: unknown = null;
     const intent = getIntent();
-    // Reopening the sheet: ask for the same open session back. "Try again" (attempt > 0) always starts fresh.
-    const reuseSessionId = attempt === 0 ? rememberedCheckoutSession(valuationId, intent) ?? undefined : undefined;
-    try {
-      ({ data, error: fnErr } = await supabase.functions.invoke("create-checkout-session", {
-        // Anonymous funnel id + device class so the webhook can log report_purchased; metaConsent only
-        // true when the visitor accepted advertising cookies and the Meta Pixel is switched on.
-        body: { valuationId, funnelSession: funnelSessionId(), funnelDevice: funnelDevice(), metaConsent: metaPixelLoaded(), intent, reuseSessionId },
-      }));
-    } catch (e) { fnErr = e; }
+    // The session may already have been created while the offer was on screen (checkoutPrefetch): use it once, with no second request.
+    // If that failed, or this is "Try again" (attempt > 0, always fresh), ask now. Reopening the sheet gets the same open session back.
+    const ahead = attempt === 0 ? await takePreparedSession(valuationId, intent) : null;
+    const { data, fnErr } = ahead ?? await createCheckoutSession(valuationId, intent, attempt === 0);
     const d = data as any;
     rememberCheckoutSession(valuationId, intent, d?.clientSecret ? d?.sessionId : null);
     if (d?.alreadyPaid) { onPaidRef.current?.(); throw new Error("already paid"); }
@@ -292,9 +303,8 @@ export function ElementsCheckout({ valuationId, email, onPaid, onClose, title = 
       throw new Error("no client secret");
     }
     // A session exists on Stripe (new or the reused open one). Still not a purchase.
-    ev("checkout_session_created", { reused: d?.reused === true, intent });
+    ev("checkout_session_created", { reused: d?.reused === true, intent, prefetched: !!ahead });
     return d.clientSecret as string;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valuationId, attempt]);
 
   const options = useMemo(
@@ -354,13 +364,22 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) { track("offer_view"); io.disconnect(); }
+        if (entry?.isIntersecting) { track("offer_view"); prefetchCheckout(valuationId); io.disconnect(); }
       },
       { threshold: 0.25 },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [valuationId]);
+
+  // Get ready before the tap: Stripe.js now, the checkout session when the offer is seen or an Unlock button is hovered / touched.
+  useEffect(() => {
+    if (verifying) return;
+    warmStripe();
+    const ask = () => prefetchCheckout(valuationId);
+    window.addEventListener(PREFETCH_CHECKOUT_EVENT, ask);
+    return () => window.removeEventListener(PREFETCH_CHECKOUT_EVENT, ask);
+  }, [valuationId, verifying]);
 
   // The phone-only unlock under the headline price (PriceUnlock) opens this same sheet.
   useEffect(() => {
@@ -399,6 +418,7 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
             <button
               type="button"
               onClick={() => { track("offer_click"); setOpen(true); }}
+              {...prefetchOnIntent}
               className="min-h-[48px] rounded-xl px-6 text-base font-semibold transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]"
               style={{ background: "#00D6C8", color: "#111111" }}
               data-testid="offer-button"

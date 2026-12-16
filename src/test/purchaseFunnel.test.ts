@@ -165,11 +165,11 @@ describe("server-confirmed purchase events (stripe-webhook)", () => {
     const upsert = src.indexOf('from("report_purchases").upsert');
     expect(src).toContain('{ onConflict: "stripe_session_id", ignoreDuplicates: true }');
     expect(upsert).toBeLessThan(src.indexOf("if (error) throw error;"));
-    expect(src.indexOf("if (error) throw error;")).toBeLessThan(src.indexOf("return await logPurchased(obj, livemode, !!inserted?.length);"));
+    expect(src.indexOf("if (error) throw error;")).toBeLessThan(src.indexOf("return await logPurchased(obj, livemode);"));
     // Logging can't throw into the handler, and the retry answer comes only after grantReport has returned.
-    expect(src).toContain('try { res = await recordPurchaseEvents(adminClient()!, obj, livemode); } catch {');
+    expect(src).toContain('try { return await recordPurchaseEvents(adminClient()!, obj, livemode); } catch {');
     expect(src).toContain('if (wantsRetry(logged, event?.created)) return json({ error: "purchase logging incomplete, retry" }, 503);');
-    expect(src).toContain("if (firstDelivery && obj.metadata?.meta_consent === \"1\" && livemode)");
+    expect(src).not.toMatch(/metaCapi|sendMeta|meta_consent/i);
     // The raw error object (which can carry a Stripe id or an email) is never logged.
     expect(src).not.toContain('console.error("stripe-webhook", e);');
     // No other function, and no browser code, writes the confirmed-purchase events.
@@ -220,7 +220,7 @@ describe("client purchase and funnel semantics", () => {
 
   it("checkout steps are separate events: session created, form ready, pay pressed; none is a purchase", () => {
     const src = readFileSync("src/components/ReportCheckout.tsx", "utf8");
-    expect(src).toContain('ev("checkout_session_created", { reused: d?.reused === true, intent });');
+    expect(src).toContain('ev("checkout_session_created", { reused: d?.reused === true, intent, prefetched: !!ahead });');
     expect(src).toContain('ev("checkout_ready");');
     expect(src).toContain('ev("checkout_submit", { method: opts?.expressCheckoutConfirmEvent ? "wallet" : "card" });');
     expect(src).not.toMatch(/ev\("purchase/);

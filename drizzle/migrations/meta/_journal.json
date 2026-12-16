@@ -71,6 +71,13 @@
       "when": 1797370359647,
       "tag": "0009_purchase_events_server_only_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797376800000,
+      "tag": "0010_paid_counts_from_server_confirmed_events",
+      "breakpoints": true
     }
   ]
 }

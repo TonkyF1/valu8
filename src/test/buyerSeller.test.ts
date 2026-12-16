@@ -79,7 +79,7 @@ describe("intent carried through the flow", () => {
   it("checkout, return URL and Stripe session carry the intent", () => {
     const co = read("src/components/ReportCheckout.tsx");
     expect(co).toContain("const intent = getIntent();");
-    expect(co).toMatch(/intent, reuseSessionId \}/);
+    expect(read("src/lib/checkoutPrefetch.ts")).toMatch(/intent, reuseSessionId \}/);
     expect(co).toContain("&intent=${getIntent()}");
     const fn = read("supabase/functions/create-checkout-session/index.ts");
     expect(fn).toContain('"metadata[intent]": intent');

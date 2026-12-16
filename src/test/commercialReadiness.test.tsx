@@ -186,11 +186,10 @@ describe("advert text: on every paid seller surface, never made up", () => {
     expect(readFileSync("src/components/AdvertCreator.tsx", "utf8")).toMatch(/: \{\n\s+valuationId,\n\s+make: vehicle\.make,/);
   });
 
-  it("an advertising failure can't fail or stall the payment handler", () => {
+  it("there is no advertising or Meta code in the payment path", () => {
     const wh = readFileSync("supabase/functions/stripe-webhook/index.ts", "utf8");
-    expect(wh).toContain("} catch { /* advertising only: never fails the webhook */ }");
-    expect(wh.indexOf('from("report_purchases").upsert')).toBeLessThan(wh.indexOf("await sendMetaPurchase({"));
-    expect(readFileSync("supabase/functions/_shared/metaCapi.ts", "utf8")).toContain("signal: AbortSignal.timeout(5000),");
+    expect(wh).not.toMatch(/metaCapi|sendMeta|meta_consent|conversions api/i);
+    expect(readFileSync("supabase/functions/create-checkout-session/index.ts", "utf8")).not.toMatch(/meta_?consent/i);
   });
 
   it("reads back only a real kept advert", () => {

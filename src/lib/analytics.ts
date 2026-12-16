@@ -81,7 +81,7 @@ function init() {
   if (ctx.ready || typeof window === "undefined") return;
   ctx.ready = true;
   const ua = navigator.userAgent || "";
-  ctx.off = isBot(ua) || (navigator as any).webdriver === true || isLocalHost();
+  ctx.off = isBot(ua) || (navigator as Navigator & { webdriver?: boolean }).webdriver === true || isLocalHost();
   ctx.ref = referrerDomain(document.referrer || "", window.location.hostname);
   const q = new URLSearchParams(window.location.search);
   ctx.utm = { utm_source: cleanTag(q.get("utm_source")), utm_medium: cleanTag(q.get("utm_medium")), utm_campaign: cleanTag(q.get("utm_campaign")) };
@@ -91,7 +91,7 @@ let queue: Row[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let sentCount = 0;
 const MAX_PER_LOAD = 400;
-let currentPath = () => cleanPath(typeof window !== "undefined" ? window.location.pathname : "/");
+const currentPath = () => cleanPath(typeof window !== "undefined" ? window.location.pathname : "/");
 
 /** Record one anonymous event. Never throws and never blocks the page. */
 export function ev(event: string, props?: Record<string, unknown>, path?: string) {

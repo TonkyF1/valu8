@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getConsent, onConsentChange, setConsent } from "@/lib/consent";
-import { metaPixelConfigured } from "@/lib/metaPixel";
 
 /** Which optional tools this build actually has switched on. */
-export function optionalTools(): { analytics: boolean; ads: boolean } {
-  return { analytics: !!import.meta.env.VITE_POSTHOG_KEY, ads: metaPixelConfigured() };
+export function optionalTools(): { analytics: boolean } {
+  return { analytics: !!import.meta.env.VITE_POSTHOG_KEY };
 }
 
 /** QA only: ?consent_preview=1 shows the banner even when no optional tool is switched on. Loads nothing. */
@@ -14,16 +13,15 @@ function previewRequested(): boolean {
 }
 
 /**
- * Cookie banner (UK GDPR + PECR). Optional analytics (PostHog) and advertising (Meta Pixel)
- * never load until the visitor clicks Accept. Reject is the same size and style as Accept.
- * Only shown when at least one optional tool is configured, so it never covers the page for nothing.
+ * Cookie banner (UK GDPR + PECR). Optional analytics (PostHog)
+ * never loads until the visitor clicks Accept. Reject is the same size and style as Accept.
+ * Only shown when the optional analytics tool is configured, so it never covers the page for nothing.
  */
 export function CookieConsent() {
   const [open, setOpen] = useState(false);
   const tools = optionalTools();
   useEffect(() => {
-    const any = tools.analytics || tools.ads;
-    if (!any && !previewRequested()) return;
+    if (!tools.analytics && !previewRequested()) return;
     setOpen(getConsent() === null);
     return onConsentChange((v) => setOpen(v === null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,11 +41,7 @@ export function CookieConsent() {
     return () => { ro?.disconnect(); root.classList.remove("cookie-open"); root.style.removeProperty("--cookie-h"); };
   }, [open]);
   if (!open) return null;
-  const what = tools.analytics && tools.ads
-    ? "analytics (PostHog) to improve Valu8, and Meta's advertising pixel to measure our Facebook and Instagram ads"
-    : tools.analytics
-      ? "analytics (PostHog) to improve Valu8"
-      : "Meta's advertising pixel to measure our Facebook and Instagram ads";
+  const what = "analytics (PostHog) to improve Valu8";
   const btn = "inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground hover:border-primary/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
   return (
     <div

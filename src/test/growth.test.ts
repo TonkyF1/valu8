@@ -5,7 +5,6 @@ import { getAnyRouteMeta as getRouteMeta } from "@/data/allRoutes";
 import { cleanUtm, captureUtm, getUtm, parseUtm } from "@/lib/funnel";
 import { findGuide, guideBodyHtml } from "@/data/guides";
 import { findEnrichedYear } from "@/data/enrichedYears";
-import { loadMetaPixel, metaPixelConfigured, metaPixelLoaded } from "@/lib/metaPixel";
 import { yearBodyHtml } from "@/data/valuePages";
 import { findModelPrices, findYearPrices } from "@/data/modelPriceBands";
 
@@ -76,11 +75,3 @@ describe("SEO: year pages and new pages", () => {
   });
 });
 
-describe("Meta Pixel", () => {
-  it("is switched off with no pixel ID and never injects a script", () => {
-    expect(metaPixelConfigured()).toBe(false);
-    expect(loadMetaPixel()).toBe(false);
-    expect(metaPixelLoaded()).toBe(false);
-    expect(document.querySelector('script[src*="facebook"]')).toBeNull();
-  });
-});
