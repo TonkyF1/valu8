@@ -29,9 +29,8 @@ describe("A2: Premium Report", () => {
   });
   it("homepage marketing steps aside once a car is on screen", () => {
     const s = readFileSync("src/pages/Landing.tsx", "utf8");
-    expect(s).toContain("<TeslaFlow onFlowChange={setInFlow} />");
-    expect(s.indexOf("{!inFlow && (<>")).toBeLessThan(s.indexOf("<FreeVsPremium />"));
-    expect(s.indexOf("</>)}")).toBeGreaterThan(s.indexOf("popularValueModels()"));
+    expect(s).toContain("<TeslaFlow onFlowChange={setInFlow}");
+    expect(s).toContain("{!inFlow ? <BelowC />");
     expect(readFileSync("src/components/tesla/TeslaFlow.tsx", "utf8")).toContain("useEffect(() => { onFlowChange?.(hasCar); }, [hasCar, onFlowChange]);");
   });
   it("the report page uses the rich checkout sheet", () => {

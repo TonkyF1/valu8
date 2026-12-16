@@ -77,7 +77,7 @@ describe("new pages: prebuilt HTML", () => {
 describe("FAQPage JSON-LD matches the visible FAQs", () => {
   it("the build-time FAQ copy is the same list the site shows", () => {
     expect(FAQS).toBe(SITE_FAQS);
-    expect(readFileSync("src/pages/Landing.tsx", "utf8")).toContain(`FAQS.slice(0, ${HOME_FAQ_COUNT})`);
+    expect(readFileSync("src/components/home/directions/shared.tsx", "utf8")).toContain(`FAQS.slice(0, ${HOME_FAQ_COUNT})`);
   });
   it("homepage: exactly one FAQPage, with the four visible questions and answers", () => {
     const blocks = faqBlocks(built("/"));
