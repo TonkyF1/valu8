@@ -11,6 +11,8 @@ import { corsHeaders, json, adminClient, checkLimit } from "../_shared/guard.ts"
 import { sendEmail, makeUnsubToken, unsubUrl } from "../_shared/email.ts";
 import { buildReportEmail, buildFollowupEmail } from "../_shared/emailTemplates.ts";
 import { reportEntitlement } from "../_shared/entitlement.ts";
+import { buildReviewAskEmail } from "../_shared/emailTemplates.ts";
+import { parseReviewAskMode, reviewAskDecision, reviewAskWindow, REVIEW_ASK_RUN_CAP, REVIEW_ASK_TEMPLATE } from "../_shared/reviewAsk.ts";
 
 const DAY = 86400_000;
 const MAX_ASKS = 3;
@@ -138,6 +140,46 @@ async function runFollowups() {
   return sent;
 }
 
+// "Was your Valu8 report useful?": ONE email per customer, about 3 days after a paid report. Behind the REVIEW_ASK_EMAILS
+// secret (off | dry_run | on), OFF unless it is exactly "on" or "dry_run". Off does no queries and sends nothing.
+async function runReviewAsks(): Promise<{ mode: string; due: number; sent: number; skipped: Record<string, number> }> {
+  const mode = parseReviewAskMode(Deno.env.get("REVIEW_ASK_EMAILS"));
+  const skipped: Record<string, number> = {};
+  if (mode === "off") return { mode, due: 0, sent: 0, skipped };
+  const win = reviewAskWindow(Date.now());
+  const { data: purchases } = await admin.from("report_purchases").select("valuation_id, customer_email, created_at")
+    .eq("status", "paid").eq("livemode", true).gte("created_at", win.from).lte("created_at", win.to).order("created_at", { ascending: true }).limit(200);
+  const mailedThisRun = new Set<string>();
+  let due = 0, sent = 0;
+  for (const pu of (purchases ?? []) as any[]) {
+    if (sent >= REVIEW_ASK_RUN_CAP) break;
+    const { data: v } = await admin.from("valuations").select("id, user_id, make, model, year, mileage, registration").eq("id", pu.valuation_id).maybeSingle();
+    if (!v) continue;
+    const to = v.user_id ? await userEmail(v.user_id) : (typeof pu.customer_email === "string" ? pu.customer_email.trim().toLowerCase() || null : null);
+    const { data: rated } = await admin.from("report_ratings").select("id").eq("valuation_id", v.id).maybeSingle();
+    const { data: optOut } = to ? await admin.from("review_ask_optouts").select("email").eq("email", to).maybeSingle() : { data: null };
+    const { data: asked } = to ? await admin.from("email_log").select("item_id").eq("template", REVIEW_ASK_TEMPLATE).eq("recipient", to).limit(1) : { data: null };
+    const d = reviewAskDecision({
+      to, rated: !!rated, suppressed: to ? await suppressed(to) : false, optedOut: !!optOut,
+      alreadyAsked: !!asked?.length, mailedThisRun: !!to && mailedThisRun.has(to),
+    });
+    if (d.send === false) { skipped[d.reason] = (skipped[d.reason] ?? 0) + 1; continue; }
+    due++;
+    if (mode === "dry_run") { mailedThisRun.add(to!); continue; }
+    const { error: claim } = await admin.from("email_log").insert({ template: REVIEW_ASK_TEMPLATE, item_id: v.id, recipient: to });
+    if (claim) { skipped.already_asked = (skipped.already_asked ?? 0) + 1; continue; }
+    const unsubscribe = unsubUrl(await makeUnsubToken({ e: to!, u: v.user_id ?? undefined }));
+    const optOutUrl = unsubUrl(await makeUnsubToken({ e: to!, u: v.user_id ?? undefined, s: "reviews" }));
+    const m = buildReviewAskEmail(v, { unsubscribe, optOut: optOutUrl });
+    const r = await sendEmail({ to: to!, subject: m.subject, html: m.html, text: m.text, unsubscribe, idempotencyKey: REVIEW_ASK_TEMPLATE + "-" + v.id });
+    if (!r.ok) { await admin.from("email_log").delete().eq("template", REVIEW_ASK_TEMPLATE).eq("item_id", v.id); continue; }
+    if (r.id) await admin.from("email_log").update({ provider_id: r.id }).eq("template", REVIEW_ASK_TEMPLATE).eq("item_id", v.id);
+    mailedThisRun.add(to!);
+    sent++;
+  }
+  return { mode, due, sent, skipped };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
@@ -153,7 +195,9 @@ Deno.serve(async (req) => {
     // Daily: backstop for any report email a trigger missed in the last day, then follow-ups.
     const reports = await runReports(26);
     const sent = await runFollowups();
-    return json({ mode: "followups", reports, sent });
+    // Review-ask emails: off unless REVIEW_ASK_EMAILS is "on" or "dry_run". A failure here never affects the follow-ups.
+    const reviewAsks = await runReviewAsks().catch((e) => { console.error("review-ask", e); return { mode: "error" }; });
+    return json({ mode: "followups", reports, sent, reviewAsks });
   } catch (e) {
     console.error("email-dispatch", e);
     return json({ error: "internal error" }, 500);

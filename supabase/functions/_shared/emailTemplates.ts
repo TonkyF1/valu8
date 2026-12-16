@@ -220,3 +220,24 @@ export function buildCreditEmail(o: { expiresAt: string; unsubscribe: string }) 
   });
   return { subject: "Your free Premium Report is ready", html, text };
 }
+
+/** "Was your Valu8 report useful?" — sent once, about 3 days after a paid report (email-dispatch, behind REVIEW_ASK_EMAILS).
+ *  Neutral by design: every buyer gets the same email whatever they thought. No incentive, no refund line, no public-review link. */
+export function buildReviewAskEmail(item: any, o: { unsubscribe: string; optOut: string }) {
+  const short = [item.make, item.model].filter(Boolean).join(" ") || carTitle(item);
+  const rateUrl = SITE + "/valuation/" + item.id + "?utm_source=email&utm_medium=email&utm_campaign=review_ask#rate";
+  const { html, text } = renderEmail({
+    preview: "Ten seconds, and it helps us improve.",
+    heading: "Was your Valu8 report useful?",
+    carLine: carLine(item),
+    lines: [
+      "A few days ago you bought the Premium Report for your " + short + ".",
+      "Tell us how it went, from 1 to 5, with a line or two if you like. We read every answer.",
+    ],
+    buttons: [{ label: "Rate your report", url: rateUrl, primary: true }],
+    note: "Prefer to write? Just reply to this email.",
+    aside: { text: "Not for you?", linkLabel: "Don't ask me again", url: o.optOut, small: "Stops this request only." },
+    unsubscribe: o.unsubscribe,
+  });
+  return { subject: "Was your Valu8 report useful?", html, text };
+}

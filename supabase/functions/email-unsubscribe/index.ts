@@ -20,6 +20,13 @@ Deno.serve(async (req) => {
     if (!p) return json({ status: "invalid" }, 400);
     const admin = adminClient();
     if (!admin) return json({ error: "Please try again later." }, 500);
+    // "Don't ask me again" on the review-ask email: stops that one email only, never the report or other mail.
+    if (p.s === "reviews") {
+      const { data: opted } = await admin.from("review_ask_optouts").select("email").eq("email", p.e).maybeSingle();
+      if (!confirm) return json({ status: opted ? "already" : "valid", scope: "reviews" });
+      if (!opted) await admin.from("review_ask_optouts").upsert({ email: p.e });
+      return json({ status: "done", scope: "reviews" });
+    }
     const { data: existing } = await admin.from("email_suppressions").select("email").eq("email", p.e).maybeSingle();
     if (!confirm) return json({ status: existing ? "already" : "valid" });
     if (!existing) await admin.from("email_suppressions").upsert({ email: p.e, reason: "unsubscribe" });
