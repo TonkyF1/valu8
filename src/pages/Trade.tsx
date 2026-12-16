@@ -27,6 +27,7 @@ const MONTHLY = [
   "Private, dealer and trade figures for every car",
   "Watchlist with price changes",
   "One-page buyer PDFs",
+  "Premium Report included on cars you value from your account",
   "About " + MONTHLY_FAIR_USE.toLocaleString("en-GB") + " valuations a month",
   "Cancel any time",
 ];
@@ -34,6 +35,7 @@ const DAYPASS = [
   "24 hours of full Trade access",
   "Up to " + DAY_PASS_VALUATIONS + " valuations",
   "All figures, CSV export and buyer PDFs",
+  "Premium Reports included while your pass lasts",
   "One payment, no subscription",
 ];
 

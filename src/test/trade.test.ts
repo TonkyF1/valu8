@@ -5,6 +5,7 @@ import {
   parseRegInput, parseDealCsv, parseUkDate, csvLine, csvCell, toCsv, DEAL_TEMPLATE_CSV,
   MONTHLY_FAIR_USE, DAY_PASS_VALUATIONS, MAX_SWAP_CREDITS,
 } from "../../supabase/functions/_shared/tradePlan";
+import { ownerHasTrade } from "../../supabase/functions/_shared/tradePlan";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() }, from: vi.fn(), storage: { from: vi.fn() } } }));
 
@@ -222,5 +223,24 @@ describe("CSV helpers", () => {
     expect(csvCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
     expect(csvCell("a,b")).toBe('"a,b"');
     expect(toCsv(["x"], [[null], [5]])).toBe("x\r\n\r\n5\r\n");
+  });
+});
+
+describe("Premium Report via Trade (shared entitlement path)", () => {
+  const fakeDb = (rows: Record<string, unknown>) => ({
+    from: (table: string) => {
+      const q: any = { select: () => q, eq: () => q, gte: () => q, maybeSingle: async () => ({ data: rows[table] ?? null }), then: (ok: any) => ok({ data: rows[table] ?? [] }) };
+      return q;
+    },
+  }) as any;
+  const future = new Date(Date.now() + 10 * 86_400_000).toISOString();
+  it("unlocks a valuation whose owner has live Trade access", async () => {
+    expect(await ownerHasTrade(fakeDb({ valuations: { user_id: "u1" }, trade_accounts: { subscription_status: "active", current_period_end: future } }), "x")).toBe(true);
+    expect(await ownerHasTrade(fakeDb({ valuations: { user_id: "u1" }, trade_passes: [{ starts_at: new Date(Date.now() - 3600_000).toISOString(), ends_at: future }] }), "x")).toBe(true);
+  });
+  it("not for guests, lapsed members or read errors", async () => {
+    expect(await ownerHasTrade(fakeDb({ valuations: { user_id: null } }), "x")).toBe(false);
+    expect(await ownerHasTrade(fakeDb({ valuations: { user_id: "u1" }, trade_accounts: { subscription_status: "canceled", current_period_end: future } }), "x")).toBe(false);
+    expect(await ownerHasTrade({ from: () => { throw new Error("db down"); } } as any, "x")).toBe(false);
   });
 });

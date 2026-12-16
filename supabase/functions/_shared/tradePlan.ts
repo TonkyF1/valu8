@@ -326,3 +326,28 @@ export function toCsv(header: string[], rows: unknown[][]): string {
 }
 
 export const DEAL_TEMPLATE_CSV = toCsv([...DEAL_COLUMNS], [["AB12CDE", 112000, "02/11/2026", 2450, "auction", 180, 120, "20/11/2026", 3495, 112150, "forecourt", "Small dent rear bumper", "ab12cde-invoices.pdf"]]);
+
+// ---------- Premium Report via Trade (used by entitlement.ts) ----------
+
+/**
+ * Valu8 Trade includes the Premium Report on cars the member values from their own account: the valuation's owner
+ * has live Trade access right now (monthly, a free month or a day pass; tradePlan.ts rules). Shared links follow the
+ * owner's plan. Best effort: any read error means "no".
+ */
+// deno-lint-ignore no-explicit-any
+export async function ownerHasTrade(db: { from: (table: string) => any }, valuationId: string): Promise<boolean> {
+  try {
+    const { data: v } = await db.from("valuations").select("user_id").eq("id", valuationId).maybeSingle();
+    const userId = (v?.user_id as string | null) ?? null;
+    if (!userId) return false;
+    const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const [{ data: account }, { data: passes }, { data: credits }] = await Promise.all([
+      db.from("trade_accounts").select("subscription_status, current_period_end").eq("user_id", userId).maybeSingle(),
+      db.from("trade_passes").select("starts_at, ends_at, valuations_limit").eq("user_id", userId).gte("ends_at", since),
+      db.from("trade_credits").select("starts_at, ends_at").eq("user_id", userId).eq("applied_to", "access").gte("ends_at", since),
+    ]);
+    return tradeAccess({ account: account ?? null, passes: passes ?? [], credits: credits ?? [] }).active;
+  } catch {
+    return false;
+  }
+}

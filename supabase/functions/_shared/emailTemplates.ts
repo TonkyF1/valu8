@@ -128,7 +128,8 @@ export function buildReportEmail(kind: "valuation" | "advert", item: any, unsubs
   return { subject, html, text };
 }
 
-export async function buildFollowupEmail(kind: "advert" | "valuation", item: any, unsubscribe: string) {
+/** count = which ask this is (1 = day 21, 2 = day 45). Valuation asks carry the "Sold it?" free-report offer. */
+export async function buildFollowupEmail(kind: "advert" | "valuation", item: any, unsubscribe: string, count = 1) {
   if (kind === "advert") {
     const name = carName(item);
     const yesUrl = `${SITE}${item.user_id ? "/dashboard" : "/check"}`;
@@ -151,22 +152,71 @@ export async function buildFollowupEmail(kind: "advert" | "valuation", item: any
     });
     return { subject: `Did you buy the ${name}? What did you pay?`, html, text };
   }
-  const name = carTitle(item);
-  const cardUrl = `${SITE}/valuation/${item.id}#sale-feedback`;
+  return buildSoldItEmail(item, unsubscribe, count);
+}
+
+/** Small print that must sit next to the free-report offer wherever it appears (CAP Code: significant conditions). */
+export const SOLD_IT_TERMS = "One per car. Free once the sale is verified. Credit lasts 12 months.";
+
+/** "Sold it?" follow-up: day 21 (count 1) and day 45 (count 2, only if not sold yet or no answer). */
+export async function buildSoldItEmail(item: any, unsubscribe: string, count = 1) {
+  const short = [item.make, item.model].filter(Boolean).join(" ") || carTitle(item);
+  const cardUrl = SITE + "/valuation/" + item.id + "?utm_source=email&utm_medium=email&utm_campaign=sold_it#sale-feedback";
   const notYet = await makeAnswerToken({ k: "valuation", i: item.id, a: "not_sold" });
+  const r = item.report ?? {};
+  const est = Number(r?.values?.privateSale) > 0 ? reportPricing(r).privateSale : Number(item.private_value) || 0;
+  if (count >= 2) {
+    const { html, text } = renderEmail({
+      preview: "If it's gone, your next Premium Report is free.",
+      heading: "Any luck with the " + (item.model || short) + "?",
+      carLine: carLine(item),
+      lines: [
+        "If it's gone, tell us the price and your next Premium Report is free.",
+        "Still selling? Your Premium Report has a suggested asking price.",
+      ],
+      buttons: [
+        { label: "It's sold", url: cardUrl, primary: true },
+        { label: "Still selling", url: answerUrl(notYet) },
+        { label: REPORT_OFFER_LABEL, url: reportOfferUrl(item.id, "followup") },
+      ],
+      note: SOLD_IT_TERMS,
+      unsubscribe,
+    });
+    return { subject: "Any luck with the " + (item.model || short) + "?", html, text };
+  }
+  const valued = [item.year, item.make, item.model].filter(Boolean).join(" ");
   const { html, text } = renderEmail({
-    preview: "One tap tells us how it went.",
-    heading: `Did you sell or part-ex your ${name}?`,
+    preview: "Tell us what you got. Your next Premium Report is on us.",
+    heading: "Sold your " + short + "?",
     carLine: carLine(item),
-    lines: ["You valued this car on Valu8. If it's gone, what you got helps keep every Valu8 valuation honest."],
+    lines: [
+      "Three weeks ago you valued your " + valued + (est > 0 ? " at " + gbp(est) : "") + ".",
+      "If it's sold, tell us what you got. It takes 20 seconds, and your next Premium Report is free.",
+    ],
     buttons: [
       { label: "Sold it", url: cardUrl, primary: true },
       { label: "Part-exchanged", url: cardUrl },
       { label: "Not sold yet", url: answerUrl(notYet) },
-      { label: REPORT_OFFER_LABEL, url: reportOfferUrl(item.id, "followup") },
     ],
-    note: "“Sold it” or “Part-exchanged” opens a quick form for the price. “Not sold yet” and we'll check back in two weeks. Still selling? The Premium Report gives you a suggested asking price and the lowest offer to accept, for a one-off £2.99.",
+    note: "Real sale prices keep every Valu8 valuation honest. " + SOLD_IT_TERMS,
     unsubscribe,
   });
-  return { subject: `Did you sell or part-ex your ${name}? What did you get?`, html, text };
+  return { subject: "Sold your " + short + "? Your next Premium is on us", html, text };
+}
+
+/** Sent once a sale is verified and the free credit exists. Transactional (the owner asked for it). */
+export function buildCreditEmail(o: { expiresAt: string; unsubscribe: string }) {
+  const until = ukDate(o.expiresAt) ?? "12 months from today";
+  const { html, text } = renderEmail({
+    preview: "Sale verified. Your next Premium Report is free.",
+    heading: "Your free Premium Report is ready",
+    lines: [
+      "Sale verified. Thank you.",
+      "Your next Premium Report is free on any car until " + until + ".",
+    ],
+    buttons: [{ label: "Value a car", url: SITE + "/?utm_source=email&utm_medium=email&utm_campaign=sold_it_credit", primary: true }],
+    note: "Value the car, then choose “Use it on this car” where the Premium Report is offered. One credit, one car.",
+    unsubscribe: o.unsubscribe,
+  });
+  return { subject: "Your free Premium Report is ready", html, text };
 }

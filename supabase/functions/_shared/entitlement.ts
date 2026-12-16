@@ -1,20 +1,25 @@
 // Valu8 — is the £2.99 Full Report unlocked for a valuation? Paid purchase (report_purchases, written only by
-// stripe-webhook) or a redeemed referral (referral_shares, written only by the referral function).
+// stripe-webhook), a redeemed referral (referral_shares, written only by the referral function) or a redeemed
+// free-report credit (report_credits, written only by the sale-report function).
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
+import { ownerHasTrade } from "./tradePlan.ts";
 
-export type Entitlement = { paid: false } | { paid: true; via: "purchase" | "referral" };
+export type Entitlement = { paid: false } | { paid: true; via: "purchase" | "referral" | "credit" | "trade" };
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const GUEST_TOKEN_RE = /^[a-f0-9]{64}$/;
 
 export async function reportEntitlement(db: SupabaseClient, valuationId: string): Promise<Entitlement> {
   if (!UUID_RE.test(valuationId)) return { paid: false };
-  const [{ data }, { data: ref }] = await Promise.all([
+  const [{ data }, { data: ref }, { data: credit }] = await Promise.all([
     db.from("report_purchases").select("id").eq("valuation_id", valuationId).eq("status", "paid").limit(1),
     db.from("referral_shares").select("code").eq("valuation_id", valuationId).not("redeemed_at", "is", null).limit(1),
+    db.from("report_credits").select("id").eq("redeemed_valuation_id", valuationId).limit(1),
   ]);
   if (data && data.length) return { paid: true, via: "purchase" };
   if (ref && ref.length) return { paid: true, via: "referral" };
+  if (credit && credit.length) return { paid: true, via: "credit" };
+  if (await ownerHasTrade(db, valuationId)) return { paid: true, via: "trade" };
   return { paid: false };
 }
 

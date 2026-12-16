@@ -26,6 +26,7 @@ import { AFTER_PAY, DIGITAL_CONSENT, MONEY_BACK, PREMIUM_CTA, PREMIUM_INCLUDES, 
 import { CheckoutSheet } from "@/components/tesla/CheckoutSheet";
 import { CheckoutIncludes, CheckoutIntro, OPEN_CHECKOUT_EVENT } from "@/components/tesla/CheckoutParts";
 import { IntentSwitch } from "@/components/IntentSwitch";
+import { FreeCreditOffer } from "@/components/FreeCreditOffer";
 import { checkoutErrorProps, checkoutStartErrorProps, confirmCheckout, needsReturnUrl, type CheckoutErrorProps } from "@/lib/checkoutConfirm";
 
 export { needsReturnUrl };
@@ -386,6 +387,7 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          <FreeCreditOffer valuationId={valuationId} onUnlocked={onPaid} />
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#FDE047" }}>
               <Lock className="mr-1 inline h-3.5 w-3.5" aria-hidden /> Premium Report · £2.99
@@ -436,12 +438,12 @@ export function ReportCheckout({ valuationId, verifying, onPaid, locked = false,
   );
 }
 
-export type ReportEntitlement = { paid: boolean; via?: "purchase" | "referral" };
+export type ReportEntitlement = { paid: boolean; via?: "purchase" | "referral" | "credit" | "trade" };
 /** Server entitlement: a webhook-written purchase (report_purchases) or a redeemed referral. Never the return URL. */
 export async function fetchReportEntitlement(valuationId: string): Promise<ReportEntitlement> {
   const { data } = await supabase.functions.invoke("report-entitlement", { body: { valuationId } });
   const d = data as any;
-  return d?.paid ? { paid: true, via: d.via === "referral" ? "referral" : "purchase" } : { paid: false };
+  return d?.paid ? { paid: true, via: d.via === "referral" || d.via === "credit" || d.via === "trade" ? d.via : "purchase" } : { paid: false };
 }
 export async function fetchReportPaid(valuationId: string): Promise<boolean> {
   return (await fetchReportEntitlement(valuationId)).paid;

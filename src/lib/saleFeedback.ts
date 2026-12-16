@@ -3,7 +3,7 @@
  * Stored on the owner's own valuation row at report.saleFeedback (jsonb) — owner-only via
  * the existing "Users update own valuations" RLS policy; stripped from buyer share views.
  */
-export type SoldTo = "private" | "dealer" | "part_ex";
+export type SoldTo = "private" | "dealer" | "part_ex" | "buying_service";
 
 export interface SaleFeedback {
   salePrice: number;
@@ -16,7 +16,16 @@ export interface SaleFeedback {
 export const SOLD_TO_LABELS: Record<SoldTo, string> = {
   private: "Sold privately",
   part_ex: "Part-exchanged",
-  dealer: "Sold to dealer or buying service",
+  dealer: "Sold to a dealer",
+  buying_service: "Sold to a buying service",
+};
+
+/** Short chip labels for the "Who bought it?" choice on the Sold it? card. */
+export const SOLD_TO_CHIPS: Record<SoldTo, string> = {
+  private: "Private buyer",
+  dealer: "Dealer",
+  part_ex: "Part-exchange",
+  buying_service: "Buying service",
 };
 
 export const PROMPT_AFTER_DAYS = 14;

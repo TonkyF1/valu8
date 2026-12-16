@@ -46,6 +46,9 @@ Deno.test("emails: valuation emails carry the £2.99 report link tagged utm_sour
   // Free (not entitled) by default: the £2.99 line points at the offer button, and the text part prints its URL.
   assert(m.text.includes("Part-exchange and dealer prices come with the full £2.99 report") && m.text.includes(url));
   assert(!m.text.includes("£7,000") && !m.text.includes("£11,000"));
-  const f = await buildFollowupEmail("valuation", { id: "abc", make: "Ford", model: "Fiesta", report: {} }, "https://u");
+  // Day-21 "Sold it?" ask leads with the free-report offer; the day-45 re-ask also offers the £2.99 report to anyone still selling.
+  const f1 = await buildFollowupEmail("valuation", { id: "abc", make: "Ford", model: "Fiesta", report: {} }, "https://u");
+  assert(f1.html.includes("utm_campaign=sold_it") && f1.text!.includes("One per car"));
+  const f = await buildFollowupEmail("valuation", { id: "abc", make: "Ford", model: "Fiesta", report: {} }, "https://u", 2);
   assert(f.html.includes("utm_campaign=followup") && f.text!.includes("£2.99"));
 });

@@ -78,6 +78,20 @@
       "when": 1797381255598,
       "tag": "0010_bot_traffic_filter",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797411600000,
+      "tag": "0011_sold_it_incentive",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797462000000,
+      "tag": "0013_valu8_trade",
+      "breakpoints": true
     }
   ]
 }
