@@ -78,7 +78,6 @@ Deno.serve(async (req) => {
       const common: Record<string, string | undefined> = {
         customer, client_reference_id: userId,
         "line_items[0][price]": price, "line_items[0][quantity]": "1",
-        "payment_method_types[0]": "card", // card rail only, as for the Premium Report (Apple Pay and Google Pay included)
         "metadata[user_id]": userId, "metadata[price_id]": price,
         success_url: base + "/trade/app?billing=success",
         cancel_url: base + "/trade?billing=cancelled",
@@ -98,8 +97,25 @@ Deno.serve(async (req) => {
           "payment_intent_data[metadata][kind]": "trade_daypass",
           "payment_intent_data[metadata][user_id]": userId,
         };
-      const session = await stripe("checkout/sessions", params);
-      return json({ url: session.url });
+      // Card rail only, as for the Premium Report (Apple Pay and Google Pay included). Same fallbacks as
+      // create-checkout-session: Stripe now rejects payment_method_types on new Checkout Sessions on this
+      // account, so try allowed_payment_method_types first, then the old list, then automatic methods.
+      const attempts: Array<[string, Record<string, string>]> = [
+        ["allowed_card", { "allowed_payment_method_types[0]": "card" }],
+        ["types_card", { "payment_method_types[0]": "card" }],
+        ["auto", {}],
+      ];
+      let lastErr: unknown = null;
+      for (const [pm, extra] of attempts) {
+        try {
+          const session = await stripe("checkout/sessions", { ...params, ...extra });
+          return json({ url: session.url });
+        } catch (e) {
+          lastErr = e;
+          console.error("trade checkout attempt", plan, pm, stripeLogText(e));
+        }
+      }
+      throw lastErr;
     }
 
     if (action === "portal") {
