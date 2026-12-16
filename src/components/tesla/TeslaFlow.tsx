@@ -203,6 +203,14 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     window.addEventListener("valu8:reg", go);
     return () => window.removeEventListener("valu8:reg", go);
   }, []);
+  // Desktop only (fine pointer, wide screen, page at the top): put the cursor in the plate so typing starts straight away.
+  // Never on touch screens, where focusing would pop the keyboard over the page.
+  useEffect(() => {
+    if (typeof window === "undefined" || window.scrollY > 0) return;
+    if (!window.matchMedia?.("(pointer: fine) and (min-width: 1024px)").matches) return;
+    const t = setTimeout(() => { const el = regInput.current; if (el && !el.disabled && document.activeElement === document.body) el.focus({ preventScroll: true }); }, 400);
+    return () => clearTimeout(t);
+  }, []);
 
   // ?reg=AB12CDE on the homepage starts the check once (embeds and share links).
   const [params, setParams] = useSearchParams();
@@ -739,7 +747,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             {err && <p className="t8-err" role="alert">{err} <Link className="t8-link" to="/valuation/new?manual=1">Enter details by hand</Link></p>}
             {guestLimit && <GuestLimit message={guestLimit} premium={false} />}
             <p className="t8-buyer"><Link to="/check" data-testid="buyer-check-link">Buying? Check an advert<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></Link></p>
-            <p className="t8-note">We don't buy cars</p>
+            <p className="t8-note" data-testid="hero-promise">Free · No email needed · We don't buy cars</p>
             {!user && !guestLimit && <p className="t8-cap" data-testid="guest-cap-note">Free guest valuations are limited each day. A free account gives you more.</p>}
           </form>
         )}

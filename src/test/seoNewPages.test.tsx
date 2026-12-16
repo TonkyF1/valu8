@@ -117,7 +117,7 @@ describe("sitemap", () => {
       expect(PAGE_LASTMOD[path]).toBe("2026-11-20");
       expect(xml).toContain(`<loc>https://valu8.uk${path}</loc><lastmod>2026-11-20</lastmod>`);
     }
-    expect(xml).toContain("<loc>https://valu8.uk/</loc><lastmod>2026-11-21</lastmod>");
+    expect(xml).toContain("<loc>https://valu8.uk/</loc><lastmod>2026-12-16</lastmod>");
     expect(readFileSync("public/sitemap.xml", "utf8")).toBe(xml);
   });
 });

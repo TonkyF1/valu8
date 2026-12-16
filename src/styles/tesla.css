@@ -375,3 +375,11 @@
 }
 @media (min-width:768px){.v8-sb{display:none}}
 @media (prefers-reduced-motion:reduce){.v8-sb{transition:none}}
+
+/* Homepage plate: a quiet teal glow when it has focus, so the hero action feels alive. */
+.t8-sheet .reg-plate{transition:box-shadow .35s cubic-bezier(.22,1,.36,1),transform .35s cubic-bezier(.22,1,.36,1)}
+.t8-sheet .reg-plate:focus-within{outline:none;box-shadow:0 0 0 2px rgba(0,214,200,.95),0 0 0 6px rgba(0,214,200,.16),0 12px 40px -6px rgba(26,255,240,.45)}
+@media (hover:hover){.t8-sheet .reg-plate:hover:not(:focus-within){box-shadow:0 0 0 1px rgba(0,214,200,.45),0 10px 34px -10px rgba(26,255,240,.35)}}
+/* Phones: the idle hero sizes to its content so the example result peeks above the fold and invites a scroll. */
+@media (max-width:899px){.t8-hero.t8-idle{min-height:0}}
+@media (prefers-reduced-motion:reduce){.t8-sheet .reg-plate{transition:none}}
