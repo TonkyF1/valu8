@@ -5,7 +5,8 @@
 
 import { corsHeaders, guard, isAdminUser, json, ipKey, checkLimit, envInt, adminClient } from "../_shared/guard.ts";
 import { tradeGate, recordTradeUse } from "../_shared/tradeServer.ts";
-import { guessGearbox, hasGearbox } from "../_shared/gearbox.ts";
+import { guessGearbox, hasGearbox, isAutoText, GEARBOX } from "../_shared/gearbox.ts";
+import { perfAutoShare } from "../_shared/ownComps.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { capturePosthogAiGeneration } from "../_shared/posthog.ts";
 import {
@@ -17,7 +18,7 @@ import { motStatus, motAdjustment, currentMotExpiry, failedWithoutValidMot, sani
 import { fixOdometerWording, compSearchModels } from "../_shared/vehicle-text.ts";
 import { detectPerformanceVariant, filterCompsByPerformance, downgradeConfidence, type PerfVariant, type PerfMatch } from "../_shared/performance.ts";
 import { shrinkThinAnchor, aiAgeFactor, THIN_COMP_FULL_WEIGHT } from "../_shared/calibration.ts";
-import { valueWithOwnComps } from "../_shared/ownCompsAdjust.ts";
+import { valueWithOwnComps, ownCompsModel } from "../_shared/ownCompsAdjust.ts";
 import { pricePmBoth, pricePm, blendWithOwnComps, resolveBody } from "../_shared/priceModel.ts";
 import { priceFactorsFrom } from "../_shared/priceFactors.ts";
 import { pickMcTier, pickMcCandidate } from "../_shared/mcTier.ts";
@@ -917,7 +918,7 @@ Deno.serve(async (req) => {
       body.transmission = gg.gearbox ?? undefined;
       gearboxInfo = { source: gg.gearbox ? "inferred" : "unknown", autoShare: gg.autoShare, n: gg.n };
     }
-    const gbShare = gearboxInfo.source === "unknown" ? gearboxInfo.autoShare : null;
+    let gbShare = gearboxInfo.source === "unknown" ? gearboxInfo.autoShare : null;
     const seed = hash(`${body.make}|${body.model}|${body.year}|${body.mileage}|${body.registration ?? ""}`);
     // eng-4: DVLA gives "A6" for an RS6. Infer the real trim from engine size + seller text
     // before anything is priced, so perf detection / comps / pm all see the true variant.
@@ -934,6 +935,20 @@ Deno.serve(async (req) => {
     });
     if (variantRes.variant && variantRes.source !== "provider") body.variant = variantRes.variant;
     const perf = detectPerformanceVariant(body.make, body.model, body.variant, body.serviceNotes);
+    // gb-2: performance trims (vRS, GTI, R, ST, M...) are mostly DSG/automatic while the whole-model gearbox guess above is not
+    // (Octavia ~half manual), so a blank gearbox priced a 2023 vRS as a manual (~£15k vs ~£23k). Re-guess from the adverts of the
+    // same performance variant (+-2 to +-4 years) when the gearbox was not provided.
+    if (perf && gearboxInfo.source !== "provided") {
+      try {
+        const pg = perfAutoShare(ownCompsModel(), { make: body.make, model: body.model, variant: body.variant ?? undefined, adText: body.variant ?? undefined, year: body.year, mileage: body.mileage, currentYear: CURRENT_YEAR } as any);
+        if (pg.autoShare != null) {
+          const dom = pg.autoShare >= GEARBOX.DOMINANT_SHARE ? "Automatic" : 1 - pg.autoShare >= GEARBOX.DOMINANT_SHARE ? "Manual" : undefined;
+          body.transmission = dom ?? undefined;
+          gearboxInfo = { source: dom ? "inferred" : "unknown", autoShare: pg.autoShare, n: pg.n };
+          gbShare = dom ? null : pg.autoShare;
+        }
+      } catch (e) { console.warn("perf gearbox guess failed", e); }
+    }
     const [mcGeneric, dvsa, perfPool] = await Promise.all([
       fetchMarketCheckPricing(body.make, body.model, body.year, body.mileage, body.variant),
       body.registration && body.registration.trim().length >= 2
@@ -1680,7 +1695,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
           ctx: { year: body.year, currentYear: CURRENT_YEAR, pmNModel: preAi.pm.private.n_model ?? null, ocConfidence: ownForCap.confidenceScore ?? null,
             ocLevel: ownForCap.level ?? null, perf: !!ownForCap.perf, pmDealer: preAi.pm.dealer.price * preAi.motAdj.factor, ocDealer: ownForCap.dealerPrice ?? null },
           motFactor: preAi.motAdj.factor,
-          vehicle: { make: body.make, model: body.model, mileage: pricedMiles },
+          vehicle: { make: body.make, model: body.model, mileage: pricedMiles, auto: hasGearbox(body.transmission) ? isAutoText(body.transmission) : null },
         });
         const engDbg: Record<string, unknown> | null = e ? { version: e.version, private: e.private, low: e.low, high: e.high, retail: e.retail, confident: e.confident, reason: e.reason, aiPrivate: values.privateSale, shown: false } : null;
         debugInfo.engine = engDbg;

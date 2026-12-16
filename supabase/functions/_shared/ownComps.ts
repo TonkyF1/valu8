@@ -265,6 +265,24 @@ export function baseModelGuess(mk: string, md: string): string | null {
 /** "smart (mcc)" -> "smart": the make as the adverts spell it, when the DVLA make carries a bracketed suffix. */
 export const advertMake = (mk: string) => mk.replace(/\s*\([^)]*\)\s*$/, "").trim();
 
+/**
+ * Automatic share among our collected adverts of the SAME performance variant (Octavia vRS, Golf GTI/R, Fiesta ST...) for
+ * this make/model, within +-2 years of the car's year (widening to +-4). The generic gb-1 guess samples the whole model
+ * (Octavia: ~half manual) while the performance trims are almost all DSG, so a blank gearbox priced a 2023 vRS as a
+ * manual (~£15k instead of ~£23k). null autoShare = not a performance variant or fewer than minRows comparable adverts.
+ */
+export function perfAutoShare(model: OwnCompsModel, q: CompQuery, minRows = 10): { autoShare: number | null; n: number } {
+  const r = toRow({ ...q, gearbox: "manual" } as CompQuery, q.currentYear ?? model.params.refYear, 0, "private");
+  if (!r.perf) return { autoShare: null, n: 0 };
+  const md = resolveModel(model.rows, r.mk, r.md), key = r.perf.split(":")[0];
+  const same = model.rows.filter((c) => c.mk === r.mk && c.md === md && c.perf?.split(":")[0] === key);
+  for (const w of [2, 4]) {
+    const near = same.filter((c) => Math.abs(c.year - q.year) <= w);
+    if (near.length >= minRows) return { autoShare: Math.round((near.reduce((a, c) => a + (c.auto ? 1 : 0), 0) / near.length) * 1000) / 1000, n: near.length };
+  }
+  return { autoShare: null, n: same.length };
+}
+
 export function priceOwnComps(model: OwnCompsModel, q: CompQuery): OwnCompsResult {
   const p = model.params, r = toRow(q, q.currentYear ?? p.refYear, 0, "private");
   if (r.mk !== advertMake(r.mk) && !model.rows.some((c) => c.mk === r.mk)) r.mk = advertMake(r.mk);

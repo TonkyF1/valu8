@@ -23,7 +23,7 @@ export interface EngineIn {
   // text-proxy priors in motSignals.ts. Omitted = 1 (fair-price, harness).
   motFactor?: number;
   // ac-1 age x seller calibration keys (ageCurve.ts); make/model optional (omitted = age-only calibration).
-  vehicle?: { make?: string | null; model?: string | null; mileage?: number | null };
+  vehicle?: { make?: string | null; model?: string | null; mileage?: number | null; auto?: boolean | null };
   // bc-1 weekly bias correction (biasCal.ts) is applied unless noBias (used only by the fitting harness).
   noBias?: boolean;
 }
@@ -47,7 +47,8 @@ export function engineValue(x: EngineIn): EngineOut | null {
   // bc-1: weekly bias correction per leg on the calibrated figures (biasCal.ts; fitted on these same figures with noBias).
   const miles = x.vehicle?.mileage ?? null;
   // Keyed on the figures before the MOT-history factor, so MOT signals still move the price by their full factor.
-  const bp = x.noBias ? 0 : biasOffset("private", P1 / f, age, miles), br = x.noBias ? 0 : biasOffset("dealer", R1 / f, age, miles);
+  const pa = x.ctx.perf && x.vehicle?.auto != null ? !!x.vehicle.auto : null; // performance variant with a known gearbox (bc-1 perf residual)
+  const bp = x.noBias ? 0 : biasOffset("private", P1 / f, age, miles, pa), br = x.noBias ? 0 : biasOffset("dealer", R1 / f, age, miles, pa);
   const Rb = R1 * Math.exp(br);
   // An upward private correction may not lift private above retail / floor: otherwise the retail >= private x 1.08 rule
   // drags the dealer figure up with it (measured: dealer error 11.4% -> 11.9%); with the cap 11.4% -> 11.3%.

@@ -33,7 +33,7 @@ for (const x of rows) {
     const e = engineValue({ pm: { private: pm.private.price, low: pm.private.low, high: pm.private.high },
       ownComps: { privatePrice: oc.privatePrice, unavailable: oc.unavailable },
       ctx: { year, currentYear: CY, pmNModel: pm.private.n_model ?? null, ocConfidence: oc.confidenceScore, ocLevel: oc.level, perf: !!oc.perfKey,
-        pmDealer: pm.dealer.price, ocDealer: oc.dealerPrice }, vehicle: { make: x.make, model: x.model, mileage }, noBias: !!Deno.env.get("NOBIAS") } as any);
+        pmDealer: pm.dealer.price, ocDealer: oc.dealerPrice }, vehicle: { make: x.make, model: x.model, mileage, auto: /auto|semi|dsg|cvt|tiptronic|pdk|dct|edc/i.test(String(x.gearbox ?? "")) ? true : /manual/i.test(String(x.gearbox ?? "")) ? false : null }, noBias: !!Deno.env.get("NOBIAS") } as any);
     rec.perf = oc.perfKey ?? null;
     if (e) { rec.confident = e.confident; rec.priv = e.private; rec.retail = e.retail; rec.est = x.seller === "dealer" ? e.retail : e.private; rec.reason = e.reason; }
     else rec.confident = false;

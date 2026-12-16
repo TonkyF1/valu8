@@ -21,8 +21,17 @@ function cellOffset(t: LegTable, p: number, a: number, m: number | null): number
   const v = (m != null ? t.full[`${p}|${a}|${m}`] : undefined) ?? t.coarse[`${p}|${a}`] ?? t.global ?? 0;
   return v;
 }
+// Performance variants with a known gearbox (Octavia vRS, Golf GTI/R, Fiesta ST...): the dealer retail figure of automatic ones ran
+// ~17% high on the time holdout while manual ones were unbiased, so a small residual per leg x gearbox is added on top of the
+// cell offset (fitted by fit_bias.py as the shrunk median of what the cell offset leaves over; 0 when fewer than 20 adverts).
+export type PerfAuto = boolean | null | undefined; // true/false = performance variant with a known gearbox; null = not applicable
+function perfResidual(leg: "private" | "dealer", perfAuto: PerfAuto): number {
+  if (perfAuto == null) return 0;
+  const p = (BIAS_CAL as any).perf?.[leg] as { auto?: number; manual?: number } | undefined;
+  return (perfAuto ? p?.auto : p?.manual) ?? 0;
+}
 /** Log-offset to add for one leg ("private" | "dealer"). 0 when there is no table. */
-export function biasOffset(leg: "private" | "dealer", figure: number, age: number, mileage?: number | null): number {
+export function biasOffset(leg: "private" | "dealer", figure: number, age: number, mileage?: number | null, perfAuto?: PerfAuto): number {
   const t = (BIAS_CAL as any)[leg] as LegTable | undefined;
   if (!t || !(figure > 0)) return 0;
   const a = bin(Math.max(0, age), AGE_EDGES);
@@ -37,5 +46,5 @@ export function biasOffset(leg: "private" | "dealer", figure: number, age: numbe
     v = (1 - w) * cellOffset(t, i, a, m) + w * cellOffset(t, i + 1, a, m);
   }
   const c = BIAS_CAL.clip ?? 0.25;
-  return Math.max(-c, Math.min(c, v));
+  return Math.max(-c, Math.min(c, v + perfResidual(leg, perfAuto)));
 }
