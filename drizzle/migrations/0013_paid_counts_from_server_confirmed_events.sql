@@ -2,7 +2,7 @@
 -- Before: site_sessions.did_paid read the browser's purchase_completed event, which anyone can send from a console,
 -- and funnel_daily.report_purchased counted test-mode payments. Now:
 --   * did_paid = a purchase_confirmed event, written only by stripe-webhook after the signature check and the
---     report_purchases row (browsers are refused that event by migration 20261215214500), live payments only.
+--     report_purchases row (browsers are refused that event by migration 20261216125000), live payments only.
 --   * funnel_daily.report_purchased = funnel_events report_purchased (also webhook-only), live payments only.
 -- The purchase_confirmed row carries the page-load id of the checkout, so it joins the visit that paid.
 -- The browser still sends purchase_completed for analytics; no view trusts it. Test-traffic exclusions are unchanged.

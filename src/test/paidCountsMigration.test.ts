@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(p, "utf8");
-const VIEWS = "supabase/migrations/20261215231000_paid_counts_from_server_confirmed_events.sql";
+const VIEWS = "supabase/migrations/20261216130000_paid_counts_from_server_confirmed_events.sql";
 
 describe("paid counts come from server-confirmed events, not the browser", () => {
   it("site_sessions.did_paid reads purchase_confirmed (live only), never purchase_completed", () => {
@@ -31,12 +31,12 @@ describe("paid counts come from server-confirmed events, not the browser", () =>
 
   it("the browser event is still sent for analytics, and nothing in the database views trusts it", () => {
     expect(read("src/pages/Report.tsx")).toContain('evOnce("purchase", "purchase_completed"');
-    const views = ["supabase/migrations/20261215231000_paid_counts_from_server_confirmed_events.sql"].map(read).join("");
+    const views = ["supabase/migrations/20261216130000_paid_counts_from_server_confirmed_events.sql"].map(read).join("");
     expect(views.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n")).not.toContain("purchase_completed");
   });
 
   it("migration 0009 has a supabase/migrations mirror, idempotent, with the same statements", () => {
-    const mirror = read("supabase/migrations/20261215214500_purchase_events_server_only_unique.sql");
+    const mirror = read("supabase/migrations/20261216125000_purchase_events_server_only_unique.sql");
     const drizzle = read("drizzle/migrations/0009_purchase_events_server_only_unique.sql");
     expect(mirror).toContain(drizzle.trim());
     expect(mirror).toContain("add column if not exists ref text");
