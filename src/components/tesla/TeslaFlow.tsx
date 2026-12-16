@@ -1,6 +1,6 @@
 import "@/styles/plate.css";
 import "@/styles/tesla.css";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type InputHTMLAttributes, type ReactNode, type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -75,7 +75,14 @@ const waitFor = (get: () => string | null, ms: number) => new Promise<string | n
 });
 
 /** onFlowChange: true once a car is on screen (details form, result), so the page can drop its marketing below. */
-export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) => void } = {}) {
+/** What a custom homepage start screen gets from the flow: the plate input and the two real paths (no new logic). */
+export type IdleApi = {
+  inputProps: InputHTMLAttributes<HTMLInputElement> & { ref: RefObject<HTMLInputElement> };
+  busy: boolean; premiumBusy: boolean; err: string | null; guestLimit: string | null; signedIn: boolean;
+  startPremium: () => void; startFree: () => void;
+};
+
+export function TeslaFlow({ onFlowChange, renderIdle, idleClass }: { onFlowChange?: (active: boolean) => void; renderIdle?: (api: IdleApi) => ReactNode; idleClass?: string } = {}) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [stage, setStage] = useState<Stage>("idle");
@@ -658,14 +665,26 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
         </div>
       )}
       {/* Keyed on hasCar: the start screen and the car view are separate elements, so swapping them (seconds after Enter, once the lookup returns) inserts new content instead of moving old content, which browsers count as layout shift (CLS). */}
-      <section key={hasCar ? "car" : "start"} className={`t8-hero${hasCar ? "" : " t8-idle"}`} aria-labelledby="t8-h">
+      <section key={hasCar ? "car" : "start"} className={`t8-hero${hasCar ? "" : " t8-idle"}${!hasCar && renderIdle ? ` t8-custom ${idleClass ?? ""}` : ""}`} aria-labelledby="t8-h">
+        {!hasCar && renderIdle && renderIdle({
+          inputProps: {
+            id: "home-reg", ref: regInput, value: reg, disabled: busyLookup,
+            onFocus: () => track("valuation_started"),
+            onChange: (e) => { setReg(e.target.value.toUpperCase()); setErr(null); if (e.target.value.trim()) { track("valuation_started"); track("reg_typed"); } },
+            placeholder: "AB12 CDE", autoComplete: "off", autoCapitalize: "characters", spellCheck: false, maxLength: 10, enterKeyHint: "go",
+            "aria-invalid": !!err, size: 1, className: "reg-plate-input",
+          },
+          busy: busyLookup, premiumBusy, err, guestLimit, signedIn: !!user,
+          startPremium: () => { posthog.capture?.("Premium Report Click", { where: "landing" }); void start(undefined, true); },
+          startFree: () => { void start(undefined, false); },
+        })}
         {hasCar && (
           <button type="button" className="t8-back" data-testid="flow-back" onClick={goBack} aria-label={refined ? "Back to the details" : "Back to the start"}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Back
           </button>
         )}
-        <div className="t8-main">
+        {(hasCar || !renderIdle) && <div className="t8-main">
           <div className="t8-readout">
             {!hasCar ? (
               <>
@@ -722,9 +741,9 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
-        {!hasCar && (
+        {!hasCar && !renderIdle && (
           <form className="t8-sheet t8-float" onSubmit={(e) => { e.preventDefault(); void start(undefined, premiumArmed); }}>
             <label htmlFor="home-reg" className="t8-label">Enter the registration</label>
             <div className="reg-plate"><div className="reg-plate-inner">

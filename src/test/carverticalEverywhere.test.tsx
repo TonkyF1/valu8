@@ -23,7 +23,7 @@ describe("placements", () => {
     ["src/pages/Guide.tsx", /HISTORY_GUIDES\.has\(guide\.slug\) && <HistoryCheckButton placement="guide"/],
     ["src/pages/Check.tsx", /placement="check"/],
     ["src/pages/FaqPage.tsx", /variant="line" placement="faq"/],
-    ["src/pages/Landing.tsx", /variant="line" placement="home"/],
+    ["src/components/home/r/R1.tsx", /variant="line" placement="home"/],
   ];
   for (const [f, re] of sites) it(`${f} renders the carVertical block`, () => expect(read(f)).toMatch(re));
   it("buying intent gets the 'check before you buy' card above the Premium card; selling gets the slim line", () => {
