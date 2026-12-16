@@ -163,10 +163,11 @@ export function ValuationFeedbackCard({ valuationId, isGuest }: Props) {
           disabled={busy !== null}
           onCheckedChange={(v) => toggleOptIn(v === true)}
           className="mt-0.5"
-          aria-label="Email me later to ask what it sold for"
+          aria-label="Email me in 3 weeks to ask what it sold for (and get my next Premium free)"
         />
-        <span>Email me later to ask what it sold for</span>
+        <span>Email me in 3 weeks to ask what it sold for (and get my next Premium free).</span>
       </label>
+      <p className="text-xs text-muted-foreground mt-1.5 pl-7">One per car. Free once the sale is verified. Credit lasts 12 months.</p>
 
       {showEmailField && (
         <div className="mt-3 rounded-xl border border-border/60 bg-card/40 p-4 space-y-2">
@@ -182,7 +183,7 @@ export function ValuationFeedbackCard({ valuationId, isGuest }: Props) {
       {thanks && (
         <p className="mt-4 text-sm text-primary font-medium flex items-center gap-1.5" role="status">
           <Check className="h-4 w-4" aria-hidden />
-          {emailSaved ? "Thanks — we'll email you later to ask what it sold for." : "Thanks — your feedback has been saved."}
+          {emailSaved ? "Thanks. We'll email you in 3 weeks to ask what it sold for." : "Thanks — your feedback has been saved."}
         </p>
       )}
     </section>

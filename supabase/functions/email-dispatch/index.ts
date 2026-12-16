@@ -1,8 +1,9 @@
 // Valu8 — scheduled email sender (Resend).
 //  mode "report"    (DB trigger on insert/update): one "report ready" email per completed valuation / advert check of a signed-in user.
-//  mode "followups" (daily): "did you buy / sell it?" 7 days after a report, only to opted-in accounts or consenting guests
-//                   (or a signed-in owner who ticked "Email me later to ask what it sold for" on that valuation).
-//                   Re-asks every 14 days while unanswered, "still looking" or "not sold yet", max 3 sends per item.
+//  mode "followups" (daily): only to opted-in accounts or consenting guests (or a signed-in owner who ticked the
+//                   "Email me in 3 weeks to ask what it sold for" box on that valuation).
+//                   Advert checks: "did you buy it?" 7 days after, re-asked every 14 days, max 3 sends.
+//                   Valuations: "Sold it?" (free Premium credit offer) 21 days after, one re-ask at day 45, max 2 sends.
 //                   One-tap answers (no price) go through signed links → /email-answer page → email-answer function.
 // Every email carries a signed one-click unsubscribe link; suppressed addresses are never emailed.
 // Safe to call repeatedly: email_log (template,item_id) and email_followups make sends idempotent.
@@ -14,6 +15,10 @@ import { reportEntitlement } from "../_shared/entitlement.ts";
 const DAY = 86400_000;
 const MAX_ASKS = 3;
 const REASK_DAYS = 14;
+// "Sold it?" timing: cars take about 33 days to sell, so ask at day 21 and once more at day 45.
+const SOLD_IT_FIRST_DAYS = 21;
+const SOLD_IT_REASK_DAYS = 24;
+const SOLD_IT_MAX_ASKS = 2;
 const admin = adminClient()!;
 
 const emailCache = new Map<string, string | null>();
@@ -76,7 +81,7 @@ async function answered(kind: "advert" | "valuation", item: any): Promise<boolea
 
 async function runFollowups() {
   const now = Date.now();
-  const due = new Date(now - 7 * DAY).toISOString();
+  const dueFor = (kind: "advert" | "valuation") => new Date(now - (kind === "valuation" ? SOLD_IT_FIRST_DAYS : 7) * DAY).toISOString();
   const oldest = new Date(now - 90 * DAY).toISOString();
   let sent = 0;
   const optIn = new Map<string, boolean>();
@@ -106,27 +111,27 @@ async function runFollowups() {
   for (const kind of ["advert", "valuation"] as const) {
     const q = kind === "advert"
       ? admin.from("advert_checks").select("id, user_id, guest_token_hash, make, model, year, mileage, asking_price, created_at")
-      : admin.from("valuations").select("id, user_id, guest_token_hash, make, model, year, mileage, registration, report, created_at").gt("private_value", 0);
-    const { data: rows } = await q.lte("created_at", due).gte("created_at", oldest).order("created_at", { ascending: false }).limit(300);
+      : admin.from("valuations").select("id, user_id, guest_token_hash, make, model, year, mileage, registration, private_value, report, created_at").gt("private_value", 0);
+    const { data: rows } = await q.lte("created_at", dueFor(kind)).gte("created_at", oldest).order("created_at", { ascending: false }).limit(300);
     for (const it of (rows ?? []) as any[]) {
       let to: string | null = null;
       if (it.user_id) { if (await optedIn(it.user_id) || (kind === "valuation" && await feedbackOptIn(it.id))) to = await userEmail(it.user_id); }
       else if (it.guest_token_hash) to = await consentFor(it.guest_token_hash);
       if (!to || mailedThisRun.has(to) || await suppressed(to)) continue;
       const { data: f } = await admin.from("email_followups").select("sent_count, next_at").eq("kind", kind).eq("item_id", it.id).maybeSingle();
-      if (f && (f.sent_count >= MAX_ASKS || (f.next_at && new Date(f.next_at).getTime() > now))) continue;
+      if (f && (f.sent_count >= (kind === "valuation" ? SOLD_IT_MAX_ASKS : MAX_ASKS) || (f.next_at && new Date(f.next_at).getTime() > now))) continue;
       if (await answered(kind, it)) continue;
       const count = (f?.sent_count ?? 0) + 1;
       const token = await makeUnsubToken({ e: to, u: it.user_id ?? undefined });
       const unsubscribe = unsubUrl(token);
-      const m = await buildFollowupEmail(kind, it, unsubscribe);
+      const m = await buildFollowupEmail(kind, it, unsubscribe, count);
       const r = await sendEmail({ to, subject: m.subject, html: m.html, text: m.text, unsubscribe, idempotencyKey: `followup-${kind}-${it.id}-${count}` });
       if (!r.ok) continue;
       mailedThisRun.add(to);
       sent++;
       await admin.from("email_followups").upsert({
         kind, item_id: it.id, user_id: it.user_id ?? null, recipient: to, sent_count: count,
-        last_sent_at: new Date().toISOString(), next_at: new Date(now + REASK_DAYS * DAY).toISOString(),
+        last_sent_at: new Date().toISOString(), next_at: new Date(now + (kind === "valuation" ? SOLD_IT_REASK_DAYS : REASK_DAYS) * DAY).toISOString(),
       }, { onConflict: "kind,item_id" });
     }
   }

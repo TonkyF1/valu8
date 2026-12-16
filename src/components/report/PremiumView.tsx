@@ -64,7 +64,7 @@ interface Props {
   /** How many UK adverts the price was worked out from (the report lists only the closest few). */
   advertsTotal?: number | null;
   /** Why this report is open: a confirmed purchase, a redeemed referral or an admin view. Analytics only. */
-  openedVia?: "purchase" | "referral" | "admin";
+  openedVia?: "purchase" | "referral" | "credit" | "admin";
   isShared?: boolean;
   onPdf: () => void;
   onShare?: () => void;
