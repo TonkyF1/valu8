@@ -564,6 +564,75 @@ export type Database = {
           },
         ]
       }
+      report_credits: {
+        Row: {
+          created_at: string
+          expires_at: string
+          guest_token_hash: string | null
+          id: string
+          redeemed_at: string | null
+          redeemed_valuation_id: string | null
+          registration_norm: string | null
+          source: string
+          source_valuation_id: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          guest_token_hash?: string | null
+          id?: string
+          redeemed_at?: string | null
+          redeemed_valuation_id?: string | null
+          registration_norm?: string | null
+          source?: string
+          source_valuation_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          guest_token_hash?: string | null
+          id?: string
+          redeemed_at?: string | null
+          redeemed_valuation_id?: string | null
+          registration_norm?: string | null
+          source?: string
+          source_valuation_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_credits_redeemed_valuation_id_fkey"
+            columns: ["redeemed_valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_credits_redeemed_valuation_id_fkey"
+            columns: ["redeemed_valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_credits_source_valuation_id_fkey"
+            columns: ["source_valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_credits_source_valuation_id_fkey"
+            columns: ["source_valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       report_purchases: {
         Row: {
           amount_total: number | null
@@ -637,6 +706,8 @@ export type Database = {
           sold_to: string | null
           valuation_id: string
           variant: string | null
+          verified: boolean
+          verify_method: string | null
           year: number
         }
         ComputedFields: never
@@ -651,6 +722,8 @@ export type Database = {
           sold_to?: string | null
           valuation_id: string
           variant?: string | null
+          verified?: boolean
+          verify_method?: string | null
           year: number
         }
         Update: {
@@ -664,6 +737,8 @@ export type Database = {
           sold_to?: string | null
           valuation_id?: string
           variant?: string | null
+          verified?: boolean
+          verify_method?: string | null
           year?: number
         }
         Relationships: [
@@ -676,6 +751,97 @@ export type Database = {
           },
           {
             foreignKeyName: "sale_feedback_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sale_reports: {
+        Row: {
+          created_at: string
+          estimate_at_time: number | null
+          estimate_basis: string | null
+          flags: string[]
+          guest_token_hash: string | null
+          ip_hash: string | null
+          not_eligible_reason: string | null
+          proof_deleted_at: string | null
+          proof_path: string | null
+          proof_uploaded_at: string | null
+          registration_norm: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sale_price: number
+          sold_on: string | null
+          sold_to: string
+          status: string
+          updated_at: string
+          user_id: string | null
+          valuation_id: string
+          verify_method: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          estimate_at_time?: number | null
+          estimate_basis?: string | null
+          flags?: string[]
+          guest_token_hash?: string | null
+          ip_hash?: string | null
+          not_eligible_reason?: string | null
+          proof_deleted_at?: string | null
+          proof_path?: string | null
+          proof_uploaded_at?: string | null
+          registration_norm?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sale_price: number
+          sold_on?: string | null
+          sold_to: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          valuation_id: string
+          verify_method?: string | null
+        }
+        Update: {
+          created_at?: string
+          estimate_at_time?: number | null
+          estimate_basis?: string | null
+          flags?: string[]
+          guest_token_hash?: string | null
+          ip_hash?: string | null
+          not_eligible_reason?: string | null
+          proof_deleted_at?: string | null
+          proof_path?: string | null
+          proof_uploaded_at?: string | null
+          registration_norm?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sale_price?: number
+          sold_on?: string | null
+          sold_to?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          valuation_id?: string
+          verify_method?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_reports_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_reports_valuation_id_fkey"
             columns: ["valuation_id"]
             isOneToOne: true
             referencedRelation: "valuations_real"
@@ -1047,6 +1213,79 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      sale_feedback_calibration: {
+        Row: {
+          abs_error_pct: number | null
+          estimate_at_time: number | null
+          holdout: boolean | null
+          make: string | null
+          mileage: number | null
+          model: string | null
+          recorded_at: string | null
+          sale_price: number | null
+          sold_on: string | null
+          sold_to: string | null
+          valuation_id: string | null
+          variant: string | null
+          verified: boolean | null
+          verify_method: string | null
+          weight: number | null
+          year: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          abs_error_pct?: never
+          estimate_at_time?: number | null
+          holdout?: never
+          make?: string | null
+          mileage?: number | null
+          model?: string | null
+          recorded_at?: string | null
+          sale_price?: number | null
+          sold_on?: string | null
+          sold_to?: string | null
+          valuation_id?: string | null
+          variant?: string | null
+          verified?: boolean | null
+          verify_method?: string | null
+          weight?: never
+          year?: number | null
+        }
+        Update: {
+          abs_error_pct?: never
+          estimate_at_time?: number | null
+          holdout?: never
+          make?: string | null
+          mileage?: number | null
+          model?: string | null
+          recorded_at?: string | null
+          sale_price?: number | null
+          sold_on?: string | null
+          sold_to?: string | null
+          valuation_id?: string | null
+          variant?: string | null
+          verified?: boolean | null
+          verify_method?: string | null
+          weight?: never
+          year?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_feedback_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_feedback_valuation_id_fkey"
+            columns: ["valuation_id"]
+            isOneToOne: true
+            referencedRelation: "valuations_real"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_dropoff: {
         Row: {

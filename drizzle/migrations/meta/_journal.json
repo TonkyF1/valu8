@@ -85,6 +85,13 @@
       "when": 1797411600000,
       "tag": "0011_sold_it_incentive",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797411600001,
+      "tag": "0012_sold_it_incentive_apply",
+      "breakpoints": true
     }
   ]
 }
