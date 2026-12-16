@@ -35,6 +35,12 @@ const DESCRIPTION_MAX = 155;
  *  slug here to extend it to another model; titles fall back to the old wording when the new one is over 60 chars. */
 export const FREE_NO_EMAIL_SLUGS = new Set(["ford-focus", "ford-fiesta", "nissan-qashqai", "ford-kuga", "vauxhall-astra"]);
 
+/** Model pages added 16 Dec 2026: their description leads with "Free, no email needed" too (title unchanged).
+ *  Matches NEW_MODELS in scripts/pricebands/build.ts (a test checks). */
+export const FREE_NO_EMAIL_DESCRIPTION_SLUGS = new Set([
+  "suzuki-s-cross", "ds-ds-7", "toyota-verso", "jeep-grand-cherokee", "mazda-cx-30", "suzuki-splash", "jaguar-xj", "hyundai-i40", "alfa-romeo-giulia", "mercedes-benz-m-class", "mercedes-benz-s-class", "smart-fortwo-cabrio", "mazda-cx-3", "ford-b-max", "volkswagen-cc", "peugeot-508", "suzuki-jimny", "bmw-m3", "mitsubishi-mirage", "subaru-xv", "porsche-911", "suzuki-celerio", "lexus-ux", "skoda-rapid", "citroen-c5-aircross", "renault-grand-scenic", "ford-grand-c-max",
+]);
+
 /** First "How much is my X worth?" title that fits 60 chars: with "UK prices", full name before the name without a
  *  leading "Land Rover ", then the bare question, so every model page title matches the searched question. */
 export function valueTitle(m: ValueRef): string {
@@ -60,7 +66,7 @@ export function valueMeta(m: ModelPrices) {
   const range = lo === hi ? lo : `${lo}–${hi}`;
   const e = findEnrichedModel(m.slug);
   // Click-through: answer the searched question, show the price range and data month, offer the free instant valuation.
-  const freeNoEmail = FREE_NO_EMAIL_SLUGS.has(m.slug) ? [
+  const freeNoEmail = FREE_NO_EMAIL_SLUGS.has(m.slug) || FREE_NO_EMAIL_DESCRIPTION_SLUGS.has(m.slug) ? [
     `How much is your ${name} worth? Free, no email needed: value it by reg in seconds. UK asking prices ${range} by year (${PRICE_DATA_UPDATED}).`,
     `How much is your ${name} worth? Free, no email needed: value it by reg in seconds. UK asking prices ${range} by year.`,
     `How much is your ${name} worth? Free, no email needed: value it by reg. UK asking prices ${range}.`,
@@ -93,7 +99,16 @@ export function valueAnswer(m: ModelPrices): string | null {
 
 export function valueIntro(m: ModelPrices): string {
   const name = valueName(m);
-  return `How much is my ${name} worth? Age and mileage matter most, so here's what a used ${name} is typically advertised for in the UK, grouped by year. It's a guide to ${name} values from UK adverts, not a valuation: condition, trim and history move the price of an individual car too. For your own ${name}'s value, get a free instant valuation by reg.`;
+  return `How much is my ${name} worth? Age and mileage matter most, so here's what a used ${name} is typically advertised for in the UK, grouped by year. ${valueDataLine(m)}It's a guide to ${name} values from UK adverts, not a valuation: condition, trim and history move the price of an individual car too. For your own ${name}'s value, get a free instant valuation by reg.`;
+}
+
+/** The model's own figures for the intro: the most-advertised year (15+ adverts), with its median and typical mileage.
+ *  Empty when no single year has 15 adverts. Every number comes from MODEL_PRICES. */
+export function valueDataLine(m: ModelPrices): string {
+  const top = [...m.years].sort((a, b) => b.count - a.count || b.year - a.year)[0];
+  if (!top) return "";
+  const span = m.years.length > 1 ? ` Our year-by-year figures run from ${m.years[0].year} to ${m.years[m.years.length - 1].year}.` : "";
+  return `The most-advertised year is ${top.year}: ${top.count} adverts with a median asking price of ${gbp(top.median)}${top.mileage ? ` at about ${miles(top.mileage)}` : ""}.${span} `;
 }
 
 export const VALUE_TABLE_NOTE = (m: ModelPrices) =>
@@ -105,10 +120,10 @@ export const VALUE_YEARS_INTRO = (m: ModelPrices) =>
 // ---------- Year-by-year data on the model page (P1-2) ----------
 
 /** ISO date the /value page content last changed (WebPage dateModified). Bump it with every price-data refresh. */
-export const VALUE_PAGES_MODIFIED_ISO = "2026-11-18";
+export const VALUE_PAGES_MODIFIED_ISO = "2026-12-16";
 /** Last change to the copy shared by every /value/:slug page (intro, headings, meta). Feeds lastmod/dateModified,
  *  not the "prices last updated" date. */
-export const VALUE_COPY_MODIFIED_ISO = "2026-12-15";
+export const VALUE_COPY_MODIFIED_ISO = "2026-12-16";
 /** dateModified / sitemap lastmod for one /value/:slug page: a hand-enriched model's own date when it's later. */
 export function valuePageModifiedIso(slug: string): string {
   const e = findEnrichedModel(slug);
@@ -497,6 +512,31 @@ export function makeRows(p: MakePage): MakeRow[] {
     return { slug: v.slug, name: modelDisplayName(v), range: meds.length ? (lo === hi ? gbp(lo) : `${gbp(lo)} to ${gbp(hi)}`) : null, adverts: m ? m.listings : null, listings: m ? m.listings : 0 };
   }).sort((a, b) => b.listings - a.listings || a.name.localeCompare(b.name, "en-GB", { numeric: true }));
 }
+/** Real figures for a make page's hero: published models, total adverts, the most-advertised model, and the lowest and
+ *  highest median across every model's year groups. All from MODEL_PRICES. */
+export function makeStats(p: MakePage) {
+  const priced = p.models.map((v) => MODEL_PRICES.find((x) => x.slug === v.slug)).filter((m): m is ModelPrices => !!m);
+  const adverts = priced.reduce((a, m) => a + m.listings, 0);
+  const top = [...priced].sort((a, b) => b.listings - a.listings)[0];
+  const bands = priced.flatMap((m) => m.bands.map((b) => ({ m, b })));
+  const lo = bands.length ? bands.reduce((x, y) => (y.b.median < x.b.median ? y : x)) : null;
+  const hi = bands.length ? bands.reduce((x, y) => (y.b.median > x.b.median ? y : x)) : null;
+  return { models: p.models.length, adverts, top, lo, hi };
+}
+/** Model name without the make ("C-Class", "Range Rover Evoque"), unless the model carries the make itself ("DS 3"). */
+const shortName = (m: ValueRef) => {
+  const full = modelDisplayName(m);
+  return !m.model.startsWith(m.make) && full.startsWith(m.make + " ") ? full.slice(m.make.length + 1) : full;
+};
+export function makeSummary(p: MakePage): string {
+  const s = makeStats(p);
+  if (!s.top || !s.lo || !s.hi) return "";
+  return `We track ${s.models} ${p.make} models from ${s.adverts.toLocaleString("en-GB")} UK adverts. The most advertised is the ${shortName(s.top)} (${s.top.listings.toLocaleString("en-GB")} adverts). Median asking prices run from ${gbp(s.lo.b.median)} for a ${bandPhrase(s.lo.b.band)} ${shortName(s.lo.m)} to ${gbp(s.hi.b.median)} for a ${bandPhrase(s.hi.b.band)} ${shortName(s.hi.m)}.`;
+}
+export const makeStatTiles = (p: MakePage): { label: string; value: string }[] => {
+  const s = makeStats(p);
+  return s.top ? [{ label: "Models", value: String(s.models) }, { label: "Adverts", value: s.adverts.toLocaleString("en-GB") }, { label: "Most advertised", value: shortName(s.top) }] : [];
+};
 export const otherMakePages = (p: MakePage) => MAKE_PAGES.filter((x) => x.slug !== p.slug);
 
 export const makeMeta = (p: MakePage) => ({ path: p.path, title: makePageTitle(p.make), description: makePageDescription(p.make) });
@@ -525,13 +565,14 @@ export const makeHeadHtml = (p: MakePage) =>
   `<script type="application/ld+json" id="${VALUE_BREADCRUMB_JSONLD_ID}">${makeBreadcrumbJsonLd(p)}</script>\n`
   + `<script type="application/ld+json" id="${VALUE_WEBPAGE_JSONLD_ID}">${makeWebPageJsonLd(p)}</script>`;
 
+const MAKE_STAT = (label: string, value: string, wide: boolean) => `<div class="${wide ? "col-span-2 md:col-span-1 " : ""}min-w-0 rounded-xl border border-border bg-background/60 px-4 py-3"><div class="text-xs text-muted-foreground">${label}</div><div class="mt-1 text-xl md:text-2xl font-semibold tabular-nums text-foreground">${value}</div></div>`;
 /** Build-time body for a make page (React twin: MakeValue in ModelValue.tsx). */
 export function makePageBodyHtml(p: MakePage): string {
   const make = esc(p.make);
   const rows = makeRows(p);
   const table = `<div class="${TABLE_WRAP}"><table><caption>${make} models and typical UK asking prices</caption><thead><tr><th>Model</th><th>Typical asking prices</th><th>Adverts</th></tr></thead><tbody>`
-    + rows.map((r) => `<tr><td><a href="/value/${r.slug}">${esc(r.name)}</a></td><td>${r.range ?? "Not enough recent adverts"}</td><td>${r.adverts ?? "–"}</td></tr>`).join("") + `</tbody></table></div>`;
-  return `${MAIN_OPEN}${CRUMBS(make)}<div class="${HERO}"><h1>${esc(makeH1(p.make))}</h1><p class="text-muted-foreground mt-4 leading-relaxed">${esc(makeIntro(p.make))}</p>${CTA_BOX(make)}</div>`
+    + rows.map((r) => `<tr><td><a href="/value/${r.slug}">${esc(r.name)}</a></td><td>${r.range ?? "Not enough recent adverts"}</td><td>${r.adverts?.toLocaleString("en-GB") ?? "–"}</td></tr>`).join("") + `</tbody></table></div>`;
+  return `${MAIN_OPEN}${CRUMBS(make)}<div class="${HERO}"><h1>${esc(makeH1(p.make))}</h1>${makeStatTiles(p).length ? `<div class="mt-6 grid grid-cols-2 md:grid-cols-3 gap-3">${makeStatTiles(p).map((t, i) => MAKE_STAT(t.label, esc(t.value), i === 2)).join("")}</div>` : ""}${makeSummary(p) ? `<p class="mt-5 text-lg leading-relaxed text-foreground">${esc(makeSummary(p))}</p>` : ""}<p class="text-muted-foreground mt-4 leading-relaxed">${esc(makeIntro(p.make))}</p>${CTA_BOX(make)}</div>`
     + card(`<section><h2>${esc(makeTableH2(p.make))}</h2>${table}<p class="text-xs text-muted-foreground mt-4 leading-relaxed">${esc(makeTableNote(p.make))}</p></section>`)
     + card(`<section><h2>${esc(makeFactorsH2(p.make))}</h2><ul class="grid gap-3 text-sm sm:grid-cols-2">${makeFactors(p.make).map((t) => `<li class="rounded-xl border border-border bg-background/60 p-3">${esc(t)}</li>`).join("")}</ul></section>`)
     + `<section class="mt-10"><h2>More car values</h2>${chips(otherMakePages(p).map((o) => `<li><a class="${CHIP}" href="${o.path}">${esc(makeAllLabel(o.make))}</a></li>`).join("") + `<li><a class="${CHIP}" href="/value">All models</a></li>`)}</section></main>`;

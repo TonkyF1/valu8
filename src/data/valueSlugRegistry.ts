@@ -1,8 +1,8 @@
 // Every /value/<slug> model page ever published. ADD-ONLY: never remove or rename entries.
 // A slug that drops out of the price data (modelPriceBands.ts / valueModels.ts) keeps serving an indexable
 // /value page from this list, so a published URL never turns into a noindex "not found" page.
-// The price data generator is not in this repo: when it adds a model to valueModels.ts, append its slug here
-// (src/test/valueSlugRegistry.test.ts fails until you do). Never delete lines.
+// scripts/pricebands/build.ts appends new slugs here when it adds a model to valueModels.ts. If you add one by hand,
+// append its slug here too (src/test/valueSlugRegistry.test.ts fails until you do). Never delete lines.
 export type ValueSlugEntry = { slug: string; make: string; model: string };
 export const VALUE_SLUG_REGISTRY: ValueSlugEntry[] = [
 {"slug":"ford-fiesta","make":"Ford","model":"Fiesta"},
@@ -239,4 +239,31 @@ export const VALUE_SLUG_REGISTRY: ValueSlugEntry[] = [
 {"slug":"citroen-c3-aircross","make":"Citroen","model":"C3 Aircross"},
 {"slug":"jeep-cherokee","make":"Jeep","model":"Cherokee"},
 {"slug":"vauxhall-combo","make":"Vauxhall","model":"Combo"},
+{"slug":"suzuki-s-cross","make":"Suzuki","model":"S-Cross"},
+{"slug":"ds-ds-7","make":"DS","model":"DS 7"},
+{"slug":"toyota-verso","make":"Toyota","model":"Verso"},
+{"slug":"jeep-grand-cherokee","make":"Jeep","model":"Grand Cherokee"},
+{"slug":"mazda-cx-30","make":"Mazda","model":"CX-30"},
+{"slug":"suzuki-splash","make":"Suzuki","model":"Splash"},
+{"slug":"jaguar-xj","make":"Jaguar","model":"XJ"},
+{"slug":"hyundai-i40","make":"Hyundai","model":"i40"},
+{"slug":"alfa-romeo-giulia","make":"Alfa Romeo","model":"Giulia"},
+{"slug":"mercedes-benz-m-class","make":"Mercedes-Benz","model":"M Class"},
+{"slug":"mercedes-benz-s-class","make":"Mercedes-Benz","model":"S Class"},
+{"slug":"smart-fortwo-cabrio","make":"smart","model":"Fortwo Cabrio"},
+{"slug":"mazda-cx-3","make":"Mazda","model":"CX-3"},
+{"slug":"ford-b-max","make":"Ford","model":"B-Max"},
+{"slug":"volkswagen-cc","make":"Volkswagen","model":"CC"},
+{"slug":"peugeot-508","make":"Peugeot","model":"508"},
+{"slug":"suzuki-jimny","make":"Suzuki","model":"Jimny"},
+{"slug":"bmw-m3","make":"BMW","model":"M3"},
+{"slug":"mitsubishi-mirage","make":"Mitsubishi","model":"Mirage"},
+{"slug":"subaru-xv","make":"Subaru","model":"XV"},
+{"slug":"porsche-911","make":"Porsche","model":"911"},
+{"slug":"suzuki-celerio","make":"Suzuki","model":"Celerio"},
+{"slug":"lexus-ux","make":"Lexus","model":"UX"},
+{"slug":"skoda-rapid","make":"Skoda","model":"Rapid"},
+{"slug":"citroen-c5-aircross","make":"Citroen","model":"C5 Aircross"},
+{"slug":"renault-grand-scenic","make":"Renault","model":"Grand Scenic"},
+{"slug":"ford-grand-c-max","make":"Ford","model":"Grand C-Max"},
 ];

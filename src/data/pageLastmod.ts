@@ -20,7 +20,7 @@ export const PAGE_LASTMOD: Record<string, string> = {
   "/embed-info": "2026-11-10",
   "/trade": "2026-12-16", // new Valu8 Trade page (PR #42, copy from 16 Dec); made indexable 16 Dec 2026
   "/guides": "2026-11-21", // guide titles and descriptions updated (shown on the index)
-  "/guides/what-is-my-car-worth": "2026-12-15", // FAQ names the Premium Report (was "Full seller report")
+  "/guides/what-is-my-car-worth": "2026-12-16", // price table refreshed to the Dec 2026 advert data (15 Dec: FAQ names the Premium Report)
   "/guides/part-exchange-vs-private-sale": "2026-11-21", // trade-in value section
   "/guides/how-to-tell-if-a-used-car-is-overpriced": "2026-11-17",
   "/guides/how-to-sell-a-car-privately-safely": "2026-11-18",
@@ -30,7 +30,7 @@ export const PAGE_LASTMOD: Record<string, string> = {
   "/guides/how-to-price-a-car-for-private-sale": "2026-11-10",
   "/guides/what-lowers-a-cars-value": "2026-11-10",
   "/guides/private-sale-vs-dealer-prices": "2026-11-21", // part exchange value targeting, new FAQ
-  "/guides/electric-car-value": "2026-11-21", // new guide (needs Tony's OK: new sitemap URL)
+  "/guides/electric-car-value": "2026-12-16", // prices refreshed to the Dec 2026 advert data (new guide 21 Nov)
 };
 
 /** /car-values/<make>/<model> pages with no /value match (indexable, in the sitemap). None today. */

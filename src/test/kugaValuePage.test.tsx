@@ -55,7 +55,7 @@ describe("Ford Kuga value page", () => {
     expect(valuePageModifiedIso("ford-kuga")).toBe(VALUE_COPY_MODIFIED_ISO);
     expect(buildSitemap()).toContain(`<loc>https://valu8.uk/value/ford-kuga</loc><lastmod>${VALUE_COPY_MODIFIED_ISO}</lastmod>`);
     expect(valuePageModifiedIso("ford-fiesta")).toBe(VALUE_COPY_MODIFIED_ISO);
-    expect(VALUE_PAGES_MODIFIED_ISO).toBe("2026-11-18");
+    expect(VALUE_PAGES_MODIFIED_ISO).toBe("2026-12-16");
   });
 
   it("new copy uses no em dashes", () => {
