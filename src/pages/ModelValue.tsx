@@ -11,7 +11,7 @@ import { modelDisplayName } from "@/data/modelDisplayName";
 import { findModelPrices, findYearPrices } from "@/data/modelPriceBands";
 import { VALUE_BREADCRUMB_JSONLD_ID, VALUE_FAQ_JSONLD_ID, VALUE_NO_DATA_COPY, findRegistryOnly, valueAnswer, valueH1, valueBreadcrumbJsonLd, valueDepreciation, valueFaqJsonLd, valueGuidance, type ValueRef } from "@/data/valuePages";
 import { HUB_BREADCRUMB_JSONLD_ID, PRICE_TYPES_COPY, PRICE_TYPES_H2, priceTypesLinks, VALUE_DEPRECIATION_H2, VALUE_MILEAGE_H2, VALUE_MILEAGE_INTRO, VALUE_PAGES_MODIFIED_ISO, VALUE_UPDATED_TEXT, VALUE_WEBPAGE_JSONLD_ID, hubBreadcrumbJsonLd, valueDepreciationText, valueMileageYear, valueWebPageJsonLd } from "@/data/valuePages";
-import { makeAllLabel, makeFactors, makeFactorsH2, makeH1, makeIntro, makeRows, makeTableH2, makeTableNote, makeBreadcrumbJsonLd, makeWebPageJsonLd, otherMakePages } from "@/data/valuePages";
+import { makeAllLabel, makeStatTiles, makeSummary, makeFactors, makeFactorsH2, makeH1, makeIntro, makeRows, makeTableH2, makeTableNote, makeBreadcrumbJsonLd, makeWebPageJsonLd, otherMakePages } from "@/data/valuePages";
 import { VALUE_INDEX_H1, VALUE_INDEX_INTRO, sameMakeModels, VALUE_TABLE_NOTE, VALUE_YEARS_INTRO, YEAR_NOTE, gbp, miles, neighbourYears, valueIntro, valueName, valuePath, yearIntro, yearPath } from "@/data/valuePages";
 import { Card, Disclosure, HBars, StatTile, YearChart } from "@/components/value/ValueVisuals";
 import { VALUE_GRID_CLASS, VALUE_RAIL_CLASS, valueHeadlineBand } from "@/data/valuePages";
@@ -227,6 +227,14 @@ function MakeValue({ p }: { p: MakePage }) {
       <Crumbs name={p.make} />
       <div className="rounded-3xl border border-border bg-gradient-to-b from-card to-background p-5 md:p-9">
         <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">{makeH1(p.make)}</h1>
+        {makeStatTiles(p).length > 0 && (
+          <div className="mt-6 grid grid-cols-2 md:grid-cols-3 gap-3">
+            {makeStatTiles(p).map((t, i) => (
+              <div key={t.label} className={`${i === 2 ? "col-span-2 md:col-span-1 " : ""}min-w-0 rounded-xl border border-border bg-background/60 px-4 py-3`}><div className="text-xs text-muted-foreground">{t.label}</div><div className="mt-1 text-xl md:text-2xl font-semibold tabular-nums text-foreground">{t.value}</div></div>
+            ))}
+          </div>
+        )}
+        {makeSummary(p) && <p className="mt-5 text-lg leading-relaxed text-foreground">{makeSummary(p)}</p>}
         <p className="text-muted-foreground mt-4 leading-relaxed">{makeIntro(p.make)}</p>
         <div className="cta mt-6 rounded-2xl border border-primary/30 bg-background/70 p-5">
           <h2 className="text-lg font-semibold">Get a figure for your {p.make}</h2>
@@ -246,7 +254,7 @@ function MakeValue({ p }: { p: MakePage }) {
                   <tr key={r.slug} className="border-b border-border last:border-0">
                     <td className="px-4 py-3"><Link to={`/value/${r.slug}`} className="text-primary hover:underline">{r.name}</Link></td>
                     <td className="px-4 py-3 tabular-nums">{r.range ?? "Not enough recent adverts"}</td>
-                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{r.adverts ?? "–"}</td>
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{r.adverts?.toLocaleString("en-GB") ?? "–"}</td>
                   </tr>
                 ))}
               </tbody>

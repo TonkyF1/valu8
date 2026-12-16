@@ -14,15 +14,17 @@ const built = (path: string) => buildRouteHtml(shell, getAnyRouteMeta(path));
 const tag = (html: string, re: RegExp) => html.match(re)?.[1];
 
 describe("make pages", () => {
-  it("covers Audi and Ford at /value/audi and /value/ford", () => {
-    expect([...MAKE_PAGE_MAKES]).toEqual(["Audi", "Ford"]);
-    expect(MAKE_PAGES.map((p) => p.path)).toEqual(["/value/audi", "/value/ford"]);
+  it("covers Audi and Ford at /value/audi and /value/ford, plus every make with 3+ model pages (16 Dec 2026)", () => {
+    expect(MAKE_PAGE_MAKES.slice(0, 2)).toEqual(["Audi", "Ford"]);
+    expect(MAKE_PAGES.slice(0, 2).map((p) => p.path)).toEqual(["/value/audi", "/value/ford"]);
+    expect(MAKE_PAGES).toHaveLength(32);
+    expect(MAKE_PAGES.map((p) => p.path)).toEqual(expect.arrayContaining(["/value/volkswagen", "/value/mercedes-benz", "/value/land-rover", "/value/alfa-romeo"]));
   });
   it("make slugs never collide with a model slug and match the model slug prefix", () => {
     const slugs = new Set(VALUE_SLUG_REGISTRY.map((v) => v.slug));
     for (const p of MAKE_PAGES) {
       expect(slugs.has(p.slug), p.slug).toBe(false);
-      expect(p.models.length).toBeGreaterThan(3);
+      expect(p.models.length).toBeGreaterThanOrEqual(3);
       for (const v of p.models) expect(v.slug.startsWith(makeSlug(v.make) + "-"), v.slug).toBe(true);
     }
   });
@@ -57,8 +59,8 @@ describe("make pages", () => {
     expect(findMakePage("audi")?.make).toBe("Audi");
     expect(findMakePage("ford-focus")).toBeUndefined();
   });
-  it("keeps the sitemap at 264 URLs: the 261 before plus /value/audi, /value/ford and /trade", () => {
-    expect(ALL_ROUTES.filter((r) => r.inSitemap)).toHaveLength(264);
+  it("keeps the sitemap at 321 URLs: the 261 before plus /value/audi, /value/ford, /trade, 30 more make pages and 27 new model pages (16 Dec 2026)", () => {
+    expect(ALL_ROUTES.filter((r) => r.inSitemap)).toHaveLength(321);
   });
 });
 

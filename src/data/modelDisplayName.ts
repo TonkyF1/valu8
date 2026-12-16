@@ -13,6 +13,9 @@ export const DISPLAY_NAME_OVERRIDES: Record<string, string> = {
   "mercedes-benz-e-class": "Mercedes-Benz E-Class",
   "ds-ds-3": "DS 3",
   "ds-ds-4": "DS 4",
+  "ds-ds-7": "DS 7",
+  "mercedes-benz-m-class": "Mercedes-Benz M-Class",
+  "mercedes-benz-s-class": "Mercedes-Benz S-Class",
 };
 
 /** Display name from a model ref, or from a published /value slug (falls back to the slug if unknown). */

@@ -28,9 +28,11 @@ describe("model display names", () => {
     expect(modelDisplayName("mercedes-benz-b-class")).toBe("Mercedes-Benz B-Class");
     expect(modelDisplayName(by("ds-ds-3"))).toBe("DS 3");
     expect(modelDisplayName(by("ds-ds-4"))).toBe("DS 4");
+    expect(modelDisplayName(by("ds-ds-7"))).toBe("DS 7");
+    expect(modelDisplayName("mercedes-benz-s-class")).toBe("Mercedes-Benz S-Class");
     expect(modelDisplayName("citroen-ds3")).toBe("Citroen DS3");
     expect(modelDisplayName("ford-kuga")).toBe("Ford Kuga");
-    expect(Object.keys(DISPLAY_NAME_OVERRIDES).sort()).toEqual(["ds-ds-3", "ds-ds-4", "mercedes-benz-a-class", "mercedes-benz-b-class", "mercedes-benz-c-class", "mercedes-benz-e-class"]);
+    expect(Object.keys(DISPLAY_NAME_OVERRIDES).sort()).toEqual(["ds-ds-3", "ds-ds-4", "ds-ds-7", "mercedes-benz-a-class", "mercedes-benz-b-class", "mercedes-benz-c-class", "mercedes-benz-e-class", "mercedes-benz-m-class", "mercedes-benz-s-class"]);
     for (const s of Object.keys(DISPLAY_NAME_OVERRIDES)) expect(VALUE_SLUG_REGISTRY.some((r) => r.slug === s), s).toBe(true);
   });
   it("is used on the model page, its breadcrumb JSON-LD, the hub and the /car-values redirect", () => {
@@ -86,7 +88,7 @@ describe("/value model page titles, descriptions, H1 and answer line", () => {
   });
   it("answer line comes from the newest band, directly under the H1, in build HTML and React", () => {
     const kuga = by("ford-kuga");
-    expect(valueAnswer(kuga)!.startsWith("In November 2026, a 2021-or-newer Ford Kuga is typically advertised for")).toBe(true);
+    expect(valueAnswer(kuga)!.startsWith("In December 2026, a 2021-or-newer Ford Kuga is typically advertised for")).toBe(true);
     expect(bandPhrase("2018–2020")).toBe("2018–2020");
     expect(bandPhrase("2021 and newer")).toBe("2021-or-newer");
     expect(valueBodyHtml(kuga)).toContain(`<h1>How much is my Ford Kuga worth?</h1><p>${valueAnswer(kuga)}</p>`);

@@ -70,18 +70,18 @@ These are averages across many cars, not a rule for yours. The detail is in [wha
 
 ## Typical prices for popular models
 
-To get a feel for the market before you value your own car, here are typical asking prices for 2018 to 2020 cars of some of the UK's most-advertised models (November 2026). Each model's page has prices for every year and by mileage.
+To get a feel for the market before you value your own car, here are typical asking prices for 2018 to 2020 cars of some of the UK's most-advertised models (December 2026). Each model's page has prices for every year and by mileage.
 
 | Model (2018 to 2020) | Median asking price | Typical range |
 |---|---|---|
-| [Ford Fiesta](/value/ford-fiesta) | £7,000 | £5,500 to £8,500 |
-| [Vauxhall Corsa](/value/vauxhall-corsa) | £7,000 | £5,500 to £8,400 |
-| [Nissan Qashqai](/value/nissan-qashqai) | £8,000 | £6,750 to £9,000 |
-| [Ford Kuga](/value/ford-kuga) | £8,700 | £7,000 to £10,350 |
-| [Toyota Yaris](/value/toyota-yaris) | £9,500 | £7,750 to £12,000 |
-| [Kia Sportage](/value/kia-sportage) | £9,750 | £8,000 to £11,500 |
-| [Volkswagen Golf](/value/volkswagen-golf) | £10,900 | £8,800 to £12,800 |
-| [BMW 3 Series](/value/bmw-3-series) | £12,500 | £9,700 to £14,900 |
+| [Ford Fiesta](/value/ford-fiesta) | £6,800 | £5,450 to £8,250 |
+| [Vauxhall Corsa](/value/vauxhall-corsa) | £7,000 | £5,600 to £8,000 |
+| [Nissan Qashqai](/value/nissan-qashqai) | £8,000 | £6,800 to £9,500 |
+| [Ford Kuga](/value/ford-kuga) | £8,550 | £6,950 to £10,300 |
+| [Toyota Yaris](/value/toyota-yaris) | £9,800 | £7,850 to £11,900 |
+| [Kia Sportage](/value/kia-sportage) | £9,500 | £8,000 to £11,000 |
+| [Volkswagen Golf](/value/volkswagen-golf) | £10,500 | £8,500 to £12,550 |
+| [BMW 3 Series](/value/bmw-3-series) | £12,000 | £9,000 to £14,500 |
 
 Typical range is the middle half of asking prices. For every other model, see [car values by model](/value).
 
@@ -912,7 +912,7 @@ target_search_phrasing: "part exchange value", "how much more do you get selling
 
 # Part exchange value vs private sale: what the numbers show
 
-Selling privately usually gets you more money. Part-exchange is quicker and easier. The question is how big the gap is for your car, and whether it's worth the time. This guide uses typical asking prices from more than 93,000 UK adverts in the Valu8 database (November 2026) to show where the gap is biggest.
+Selling privately usually gets you more money. Part-exchange is quicker and easier. The question is how big the gap is for your car, and whether it's worth the time. This guide uses typical asking prices from more than 93,000 UK adverts in the Valu8 database (December 2026) to show where the gap is biggest.
 
 For the step-by-step pros and cons, see our guide to [part-exchange vs private sale](/guides/part-exchange-vs-private-sale).
 
@@ -993,23 +993,23 @@ Valuing a used electric car works like valuing any other car: age, mileage, cond
 
 | Model | Registered | Median asking price | Typical range | Adverts |
 |---|---|---|---|---|
-| [Nissan Leaf](/value/nissan-leaf) | 2018 to 2020 | £9,000 | £7,000 to £9,700 | 61 |
-| [Nissan Leaf](/value/nissan-leaf) | 2021 or newer | £11,200 | £9,850 to £12,750 | 179 |
-| [Tesla Model 3](/value/tesla-model-3) | 2018 to 2020 | £14,000 | £12,450 to £14,800 | 112 |
-| [Tesla Model 3](/value/tesla-model-3) | 2021 or newer | £21,000 | £14,700 to £24,750 | 109 |
-| [CUPRA Born](/value/cupra-born) | 2021 or newer | £18,000 | £14,250 to £21,900 | 71 |
-| [Skoda Enyaq](/value/skoda-enyaq) | 2021 or newer | £21,050 | £14,600 to £25,900 | 64 |
-| [Tesla Model Y](/value/tesla-model-y) | 2021 or newer | £24,700 | £23,250 to £25,950 | 158 |
+| [Nissan Leaf](/value/nissan-leaf) | 2018 to 2020 | £8,000 | £6,500 to £9,500 | 102 |
+| [Nissan Leaf](/value/nissan-leaf) | 2021 or newer | £11,150 | £9,800 to £12,900 | 308 |
+| [Tesla Model 3](/value/tesla-model-3) | 2018 to 2020 | £14,000 | £12,600 to £14,800 | 181 |
+| [Tesla Model 3](/value/tesla-model-3) | 2021 or newer | £21,300 | £14,500 to £25,950 | 183 |
+| [CUPRA Born](/value/cupra-born) | 2021 or newer | £18,250 | £14,450 to £21,650 | 112 |
+| [Skoda Enyaq](/value/skoda-enyaq) | 2021 or newer | £20,700 | £14,600 to £25,200 | 105 |
+| [Tesla Model Y](/value/tesla-model-y) | 2021 or newer | £24,900 | £23,450 to £26,500 | 253 |
 
 Typical range is the middle half of asking prices. Each model's page has prices for every year we have enough adverts for, and by mileage.
 
 ## What the numbers show
 
-**The exact year can matter less than you'd expect.** In our adverts, 2019, 2020 and 2021 Tesla Model 3s are all advertised for close to £14,000, and 2022 and 2023 Model Ys both for about £24,500. For these cars, version, mileage and battery condition explain more of the price than a year either way.
+**The exact year can matter less than you'd expect.** In our adverts, 2019, 2020 and 2021 Tesla Model 3s are all advertised for close to £14,000, and 2022 and 2023 Model Ys both for about £24,700. For these cars, version, mileage and battery condition explain more of the price than a year either way.
 
-**Mileage matters a lot.** A 2022 CUPRA Born in our adverts typically has about 72,000 miles and a median asking price of £14,400; a 2023 one has about 30,000 miles and a median of £19,100. A 2022 Skoda Enyaq (about 69,000 miles) has a median of £14,550, against £22,900 for a 2023 car (about 23,000 miles). Part of each gap is the extra year, but high-mileage EVs are advertised well below low-mileage ones.
+**Mileage matters a lot.** A 2022 CUPRA Born in our adverts typically has about 72,000 miles and a median asking price of £14,450; a 2023 one has about 30,000 miles and a median of £18,900. A 2022 Skoda Enyaq (about 61,000 miles) has a median of £14,700, against £23,350 for a 2023 car (about 24,000 miles). Part of each gap is the extra year, but high-mileage EVs are advertised well below low-mileage ones.
 
-**Newer generations hold more.** The second-generation Nissan Leaf, with a bigger battery and more range, is advertised for roughly double the first: a median of £4,500 for a 2017 Leaf against £8,600 for a 2019 one.
+**Newer generations hold more.** The second-generation Nissan Leaf, with a bigger battery and more range, is advertised for roughly double the first: a median of £4,400 for a 2017 Leaf against £8,600 for a 2019 one.
 
 ## Why battery health, range and charging move the price
 
@@ -1042,7 +1042,7 @@ Yes. Battery health and remaining range are the first things buyers ask about. A
 In our adverts, yes. High-mileage EVs are advertised well below low-mileage cars of a similar age, as the CUPRA Born and Skoda Enyaq figures above show.
 
 **How much is my Tesla worth?**
-In our UK adverts (November 2026), 2021-or-newer Tesla Model 3s have a median asking price of £21,000 and Model Ys £24,700. Version, mileage and condition move it, so enter your reg for a free valuation of your exact car.
+In our UK adverts (December 2026), 2021-or-newer Tesla Model 3s have a median asking price of £21,300 and Model Ys £24,900. Version, mileage and condition move it, so enter your reg for a free valuation of your exact car.
 
 ---
 

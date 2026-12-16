@@ -22,7 +22,7 @@ describe("programmatic /value pages", () => {
     expect(new Set(MODEL_PRICES.map((m) => m.slug)).size).toBe(MODEL_PRICES.length);
   });
   it("every model page has at least 50 adverts and a price table", () => {
-    expect(MODEL_PRICES.length).toBe(234);
+    expect(MODEL_PRICES.length).toBe(261);
     for (const m of MODEL_PRICES) {
       expect(m.listings).toBeGreaterThanOrEqual(50);
       expect(m.bands.length).toBeGreaterThan(0);
