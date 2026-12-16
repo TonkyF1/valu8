@@ -2,7 +2,7 @@
 import { normaliseFuel, normaliseColour, displayModel } from "../_shared/vehicle-text.ts";
 import { motDaysRemaining } from "../_shared/mot.ts";
 import { assessImport } from "../_shared/importCheck.ts";
-import { corsHeaders, guard, checkLimit, clientIp, envInt, json, adminClient } from "../_shared/guard.ts";
+import { corsHeaders, guard, checkLimit, ipKey, envInt, json, adminClient } from "../_shared/guard.ts";
 import { guessGearbox } from "../_shared/gearbox.ts";
 
 interface LookupResponse {
@@ -180,13 +180,14 @@ async function fetchDvsa(reg: string, apiKey: string | undefined): Promise<{ dat
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   {
-    const g = await guard(req, { feature: "lookup", requireUser: false, perMinute: 8, perDay: 60, ipPerHour: 60 });
+    const g = await guard(req, { feature: "lookup", requireUser: false, perMinute: 8, perDay: 60, ipPerHour: 60, guestIpPerHour: 20, guestIpPerDay: 40 });
     if (g.response) return g.response;
-    if (!g.userId && !(await checkLimit(`lookup:guest:ip:${clientIp(req)}:d`, 86400, envInt("GUEST_LOOKUP_DAILY_CAP", 10)))) {
+    const ipH = await ipKey(req);
+    if (!g.userId && !(await checkLimit(`lookup:guest:ip:${ipH}:d`, 86400, envInt("GUEST_LOOKUP_DAILY_CAP", 10)))) {
       // A guest heading for the paid Premium Report gets its own small daily allowance, so paying is never blocked.
       const peek = await req.clone().json().catch(() => null);
       const premiumOk = peek?.premiumIntent === true
-        && await checkLimit(`lookup:guest:p:ip:${clientIp(req)}:d`, 86400, envInt("GUEST_PREMIUM_LOOKUP_CAP", 10));
+        && await checkLimit(`lookup:guest:p:ip:${ipH}:d`, 86400, envInt("GUEST_PREMIUM_LOOKUP_CAP", 10));
       if (!premiumOk) return json({ error: "You've used today's free guest lookups. Create a free account to keep going.", code: "guest_limit" }, 429);
     }
   }

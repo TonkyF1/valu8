@@ -145,6 +145,56 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_events: {
+        Row: {
+          country: string | null
+          created_at: string
+          id: number
+          kind: string | null
+          reason: string
+          session_id: string | null
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          country?: string | null
+          created_at?: string
+          id?: number
+          kind?: string | null
+          reason: string
+          session_id?: string | null
+          source: string
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          id?: number
+          kind?: string | null
+          reason?: string
+          session_id?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
+      bot_filter_config: {
+        Row: {
+          key: string
+          updated_at: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
       check_outcomes: {
         Row: {
           id: string
@@ -944,6 +994,17 @@ export type Database = {
       }
     }
     Views: {
+      bot_traffic_daily: {
+        Row: {
+          day: string | null
+          reason: string | null
+          rows_diverted: number | null
+          sessions: number | null
+          source: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       funnel_daily: {
         Row: {
           checkout_start: number | null
@@ -1167,6 +1228,11 @@ export type Database = {
         Returns: Json
       }
       beta_signup_count: { Args: Record<PropertyKey, never>; Returns: number }
+      bot_cfg: { Args: { p_default: string; p_key: string }; Returns: string }
+      bot_signal_from_request: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       check_rate_limit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
         Returns: boolean

@@ -129,6 +129,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   const tsRef = useRef<string | null>(null);
   const [tsKey, setTsKey] = useState(0);
   const [tsOn, setTsOn] = useState(false);
+  /** True only while Cloudflare needs the visitor to tick the check (interaction-only mode: usually never). */
+  const [tsVisible, setTsVisible] = useState(false);
   const detailsRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const unlockRef = useRef<HTMLDivElement>(null);
@@ -151,9 +153,23 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   async function freshToken(): Promise<string | null> {
     if (!turnstileEnabled()) return null;
     setTsOn(true);
-    return waitFor(() => tsRef.current, 12000);
+    return waitFor(() => tsRef.current, 45000);
   }
-  const spendToken = () => { tsRef.current = null; setTsKey((k) => k + 1); };
+  const spendToken = () => { tsRef.current = null; setTsKey((k) => k + 1); setTsOn(false); setTsVisible(false); };
+  /**
+   * Calls an edge function. Only if it answers "turnstile_required" (a visitor past the free allowance, or a request that
+   * looks automated) do we show the human check, wait for its token and retry once. Ordinary visitors never see it.
+   */
+  async function invokeChallenged(fn: string, body: Record<string, unknown>) {
+    const first = await supabase.functions.invoke(fn, { body });
+    if (!first.error || !turnstileEnabled()) return first;
+    const { status, body: eb } = await functionErrorBody(first.error);
+    if (status !== 403 || eb?.code !== "turnstile_required") return first;
+    const token = await freshToken();
+    const again = await supabase.functions.invoke(fn, { body, headers: turnstileHeaders(token) });
+    spendToken();
+    return again;
+  }
 
   useEffect(() => { if (valuationId) saveIntentFor(valuationId, intent); }, [valuationId, intent]);
   useEffect(() => { if (valuationId && intent === "buying") saveAskingFor(valuationId, parseAsking(asking)); }, [valuationId, intent, asking]);
@@ -229,10 +245,8 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
 
   /** Runs analyse-vehicle (the existing engine, unchanged) and saves the valuation. Returns id + report, or null on a handled error. */
   async function value(l: Lookup, extra: Parameters<typeof analyseBody>[1], existingId: string | null) {
-    const token = await freshToken();
     const { body, combined, vehicle } = analyseBody(l, extra);
-    const { data, error } = await supabase.functions.invoke("analyse-vehicle", { body, headers: turnstileHeaders(token) });
-    spendToken();
+    const { data, error } = await invokeChallenged("analyse-vehicle", body);
     if (error) {
       const { status, body: eb } = await functionErrorBody(error);
       if (!user && status === 429 && eb?.code === "guest_limit") {
@@ -292,7 +306,6 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
     closeKeyboard();
     setPremiumBusy(premium); setPremiumArmed(false); setLocked(false); setPayErr(null); setUnavailable(false); setUnpricedNote(null);
     setErr(null); setGuestLimit(null); setStage("looking"); setEvidence(null); setBand(null); setValuationId(null); setGrade(null); setMovers([]); setNeedMileage(false);
-    if (turnstileEnabled()) setTsOn(true);
     const e0 = ++epoch.current;
     let l: Lookup;
     try {
@@ -625,7 +638,16 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   return (
     <div className="t8" ref={topRef}>
       <div className="t8-bgglow" aria-hidden />
-      {turnstileEnabled() && tsOn && <div style={{ position: "absolute", left: 0, bottom: 0, zIndex: 5 }}><Turnstile key={tsKey} onToken={onToken} action="analyse" /></div>}
+      {turnstileEnabled() && tsOn && (
+        <div
+          role={tsVisible ? "dialog" : undefined} aria-label="Quick check"
+          style={tsVisible
+            ? { position: "fixed", left: "50%", bottom: 24, transform: "translateX(-50%)", zIndex: 60, background: "#0b0b0c", border: "1px solid rgba(255,255,255,.14)", borderRadius: 14, padding: "10px 14px", boxShadow: "0 12px 40px rgba(0,0,0,.6)" }
+            : { position: "fixed", left: 0, bottom: 0, zIndex: 5, opacity: 0, pointerEvents: "none" }}
+        >
+          <Turnstile key={tsKey} onToken={onToken} action="analyse" interactionOnly onInteractive={setTsVisible} />
+        </div>
+      )}
       {/* Keyed on hasCar: the start screen and the car view are separate elements, so swapping them (seconds after Enter, once the lookup returns) inserts new content instead of moving old content, which browsers count as layout shift (CLS). */}
       <section key={hasCar ? "car" : "start"} className={`t8-hero${hasCar ? "" : " t8-idle"}`} aria-labelledby="t8-h">
         {hasCar && (

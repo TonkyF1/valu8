@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1797376800000,
-      "tag": "0010_paid_counts_from_server_confirmed_events",
+      "when": 1797381255598,
+      "tag": "0010_bot_traffic_filter",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797384000000,
+      "tag": "0011_paid_counts_from_server_confirmed_events",
       "breakpoints": true
     }
   ]

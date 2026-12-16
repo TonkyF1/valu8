@@ -3,7 +3,7 @@
 // our own comparable-listings engine (ownComps), falling back to a quick AI
 // estimate when ownComps confidence is low. Response shape is unchanged, plus
 // `source`: "marketcheck" | "own_comps" | "ai_estimate".
-import { corsHeaders, guard, json, checkLimit, clientIp, envInt, adminClient } from "../_shared/guard.ts";
+import { corsHeaders, guard, json, checkLimit, ipKey, envInt, adminClient } from "../_shared/guard.ts";
 import { sanitiseLink, sellerTypeOf, privateFromDealer, sha256Hex, GUEST_TOKEN_RE } from "../_shared/adverts.ts";
 import { fairPrice } from "../_shared/insights.ts";
 import { valueWithOwnComps } from "../_shared/ownCompsAdjust.ts";
@@ -106,9 +106,9 @@ async function logCheck(ctx: { userId: string | null; body: any; make: string; m
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  const g = await guard(req, { feature: "fair-price", requireUser: false, requirePremium: true, perMinute: 6, perDay: 40, ipPerHour: 60 });
+  const g = await guard(req, { feature: "fair-price", requireUser: false, requirePremium: true, perMinute: 6, perDay: 40, ipPerHour: 60, guestIpPerHour: 10 });
   if (g.response) return g.response;
-  if (!g.userId && !(await checkLimit(`fair-price:guest:ip:${clientIp(req)}:d`, 86400, envInt("GUEST_CHECK_DAILY_CAP", 10)))) {
+  if (!g.userId && !(await checkLimit(`fair-price:guest:ip:${await ipKey(req)}:d`, 86400, envInt("GUEST_CHECK_DAILY_CAP", 10)))) {
     return json({ error: "You've used today's free guest checks. Create a free account to keep going.", code: "guest_limit" }, 429);
   }
   try {

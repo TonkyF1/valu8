@@ -5,6 +5,7 @@
  * sessionStorage for this tab only, sent with the landed step and saved with each valuation.
  */
 import { analyticsSessionId, ev, isLocalHost } from "@/lib/analytics";
+import { isAutomatedClient } from "@/lib/botSignals";
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
@@ -83,7 +84,8 @@ export function sourceCategory(search: string, referrer: string): string {
 }
 
 export function track(step: FunnelStep, detail?: string, extra?: Partial<Utm>) {
-  if (!URL_BASE || !KEY || sent.has(step) || isLocalHost()) return;
+  // Robots (crawlers, scripted or headless browsers) are never counted: they used to inflate "landed" about 25-fold.
+  if (!URL_BASE || !KEY || sent.has(step) || isLocalHost() || isAutomatedClient()) return;
   sent.add(step);
   ev(step, detail ? { detail } : undefined);
   post(step, detail, extra);

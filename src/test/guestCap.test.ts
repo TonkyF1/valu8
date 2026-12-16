@@ -7,8 +7,9 @@ describe("guestCaps", () => {
   it("defaults: 3 per device, 15 per IP so a shared connection isn't capped at 3", () => {
     expect(guestCaps(envOf({}))).toMatchObject({ token: 3, ip: 15, premiumToken: 8, premiumIp: 16, mode: "token" });
   });
-  it("relaxes the IP ceiling when Turnstile is on", () => {
-    expect(guestCaps(envOf({ TURNSTILE_SECRET_KEY: "x" })).ip).toBe(60);
+  it("relaxes the IP ceiling only when Turnstile checks every guest", () => {
+    expect(guestCaps(envOf({ TURNSTILE_SECRET_KEY: "x", TURNSTILE_MODE: "guests" })).ip).toBe(60);
+    expect(guestCaps(envOf({ TURNSTILE_SECRET_KEY: "x" })).ip).toBe(15); // adaptive default: most guests are never checked
     expect(guestCaps(envOf({ TURNSTILE_SECRET_KEY: "x", TURNSTILE_MODE: "off" })).ip).toBe(15);
   });
   it("respects env overrides and never sets the IP ceiling below the token cap", () => {
@@ -26,8 +27,14 @@ describe("turnstile flag", () => {
     expect(turnstileMode(envOf({ TURNSTILE_MODE: "all" }))).toBe("off");
     expect(turnstileRequired(envOf({}), false)).toBe(false);
   });
-  it("defaults to guests only once a secret exists", () => {
+  it("defaults to adaptive once a secret exists: nobody is checked up front", () => {
     const e = envOf({ TURNSTILE_SECRET_KEY: "x" });
+    expect(turnstileMode(e)).toBe("adaptive");
+    expect(turnstileRequired(e, false)).toBe(false);
+    expect(turnstileRequired(e, true)).toBe(false);
+  });
+  it("guests mode checks every signed-out caller", () => {
+    const e = envOf({ TURNSTILE_SECRET_KEY: "x", TURNSTILE_MODE: "guests" });
     expect(turnstileRequired(e, false)).toBe(true);
     expect(turnstileRequired(e, true)).toBe(false);
   });
