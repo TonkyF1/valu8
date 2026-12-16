@@ -3,7 +3,7 @@
 // Matched on make + model + year; anything not listed (or outside a generation's years) keeps the body-type render.
 // Iconic supercars and classics are deliberately not covered.
 
-type Entry = { id: string; make: RegExp; model: RegExp; years: [number, number]; van?: boolean; coupe?: boolean };
+type Entry = { id: string; make: RegExp; model: RegExp; years: [number, number]; van?: boolean; coupe?: boolean; pickup?: boolean };
 
 const NOW = 2100;
 const FORD = /^ford\b/i, VW = /^(volkswagen|vw)\b/i, VAUX = /^(vauxhall|opel)\b/i, BMW = /^bmw\b/i, MB = /^mercedes/i;
@@ -81,7 +81,7 @@ export const MODEL_RENDERS: Entry[] = [
   { id: "disco-sport", make: LR, model: /^discovery sport\b/i, years: [2015, NOW] },
   { id: "countryman-f60", make: MINI, model: /^countryman\b|\bcountryman\b/i, years: [2017, 2023] },
   { id: "mini-f56", make: MINI, model: /^(cooper|one|mini|hatch)\b(?!.*(countryman|clubman|convertible|cabrio|paceman|coupe|roadster))/i, years: [2014, NOW] },
-  { id: "civic-9", make: HONDA, model: /^civic\b(?!.*(type ?r|tourer))/i, years: [2012, 2017] },
+  { id: "civic-9", make: HONDA, model: /^civic\b(?!.*(type ?r|tourer))/i, years: [2012, 2016] },
   { id: "jazz-2", make: HONDA, model: /^jazz\b/i, years: [2008, 2015] },
   { id: "xc60-mk2", make: VOLVO, model: /^xc60\b/i, years: [2017, NOW] },
   { id: "swift-4", make: /^suzuki\b/i, model: /^swift\b/i, years: [2017, NOW] },
@@ -153,6 +153,64 @@ export const MODEL_RENDERS: Entry[] = [
   { id: "etron-gt", make: AUDI, model: /^(rs |s )?e-?tron gt\b/i, years: [2021, NOW], coupe: true },
   { id: "etron-suv", make: AUDI, model: /^((s|sq8|q8) )?e-?tron\b(?!.*(\bgt\b|sportback))/i, years: [2019, NOW] },
   { id: "q8-1", make: AUDI, model: /^(q8|sq8|rs ?q8)\b(?!.*e-?tron)/i, years: [2018, NOW] },
+  // Batch 3: more generations by how often they are valued and advertised (estates, cabriolets and other shapes still fall back).
+  { id: "3series-e90", make: BMW, model: /^(3 series|3\d{2}[a-z]*)\b(?!.*(touring|gran|gt|convertible|coupe))/i, years: [2005, 2011] },
+  { id: "ds3", make: /^(ds|citroen)\b/i, model: /^ds ?3\b(?!.*crossback)/i, years: [2010, 2019] },
+  { id: "5series-f10", make: BMW, model: /^(5 series|5\d{2}[a-z]*)\b(?!.*(touring|gran|gt))/i, years: [2010, 2016] },
+  { id: "1series-e87", make: BMW, model: /^(1 series|1\d{2}[a-z]*)\b(?!.*(convertible|coupe))/i, years: [2004, 2011] },
+  { id: "cclass-w204", make: MB, model: /^c[- ]?(class\b|\d{3}\b)(?!.*(estate|coupe|cabrio|convertible))/i, years: [2007, 2013] },
+  { id: "trafic-3", make: RENAULT, model: /^trafic\b/i, years: [2014, NOW], van: true },
+  { id: "trafic-3", make: VAUX, model: /^vivaro\b/i, years: [2015, 2019], van: true },
+  { id: "xf-x250", make: JAG, model: /^xf\b(?!.*sportbrake)/i, years: [2008, 2015] },
+  { id: "cmax-2", make: FORD, model: /^c-?max\b/i, years: [2011, 2019] },
+  { id: "ibiza-mk4", make: SEAT, model: /^ibiza\b(?!.*(st\b|estate))/i, years: [2008, 2016] },
+  { id: "arona", make: SEAT, model: /^arona\b/i, years: [2017, NOW] },
+  { id: "vitara-ly", make: /^suzuki\b/i, model: /^vitara\b/i, years: [2015, NOW] },
+  { id: "ka-mk2", make: FORD, model: /^ka\b(?!\s*\+)(?!.*plus)/i, years: [2009, 2016] },
+  { id: "freelander-2", make: LR, model: /^freelander\b/i, years: [2007, 2014] },
+  { id: "stonic", make: KIA, model: /^stonic\b/i, years: [2017, NOW] },
+  { id: "ateca", make: SEAT, model: /^ateca\b/i, years: [2016, NOW] },
+  { id: "outlander-3", make: /^mitsubishi\b/i, model: /^outlander\b/i, years: [2013, 2021] },
+  { id: "ranger-t6", make: FORD, model: /^ranger\b/i, years: [2012, 2022], pickup: true },
+  { id: "108", make: PEUGEOT, model: /^108\b/i, years: [2014, 2021] },
+  { id: "karoq", make: SKODA, model: /^karoq\b/i, years: [2018, NOW] },
+  { id: "scirocco", make: VW, model: /^scirocco\b/i, years: [2008, 2017], coupe: true },
+  { id: "insignia-a", make: VAUX, model: /^insignia\b(?!.*(sports tourer|country))/i, years: [2009, 2016] },
+  { id: "mondeo-mk5", make: FORD, model: /^mondeo\b/i, years: [2015, 2022] },
+  { id: "leaf-ze1", make: NISSAN, model: /^leaf\b/i, years: [2018, NOW] },
+  { id: "tt-8j", make: AUDI, model: /^tts?\b(?!.*(roadster|cabrio|convertible))/i, years: [2007, 2014], coupe: true },
+  { id: "c4picasso-2", make: CITROEN, model: /^(grand )?c4 (grand )?picasso\b/i, years: [2013, 2018] },
+  { id: "velar", make: LR, model: /^(range rover|r rover) velar\b/i, years: [2017, NOW] },
+  { id: "xc40", make: VOLVO, model: /^xc40\b/i, years: [2018, NOW] },
+  { id: "dacia-duster2", make: /^dacia\b/i, model: /^duster\b/i, years: [2018, 2023] },
+  { id: "xceed", make: KIA, model: /^xc'?ee'?d\b/i, years: [2019, NOW] },
+  { id: "bayon", make: HYUNDAI, model: /^bayon\b/i, years: [2021, NOW] },
+  { id: "swift-3", make: /^suzuki\b/i, model: /^swift\b/i, years: [2011, 2016] },
+  { id: "107", make: PEUGEOT, model: /^107\b/i, years: [2005, 2014] },
+  { id: "bclass-w246", make: MB, model: /^b[- ]?(class\b|\d{3}\b)/i, years: [2012, 2018] },
+  { id: "5008-2", make: PEUGEOT, model: /^5008\b/i, years: [2017, NOW] },
+  { id: "civic-8", make: HONDA, model: /^civic\b(?!.*(type ?r|tourer))/i, years: [2006, 2011] },
+  { id: "renegade", make: /^jeep\b/i, model: /^renegade\b/i, years: [2015, NOW] },
+  { id: "207", make: PEUGEOT, model: /^207\b(?!.*(sw|cc))/i, years: [2006, 2014] },
+  { id: "mondeo-mk4", make: FORD, model: /^mondeo\b/i, years: [2007, 2014] },
+  { id: "x3-f25", make: BMW, model: /^x3\b/i, years: [2010, 2017] },
+  { id: "superb-3", make: SKODA, model: /^superb\b(?!.*estate)/i, years: [2016, 2023] },
+  { id: "note-e12", make: NISSAN, model: /^note\b/i, years: [2014, 2020] },
+  { id: "touareg-2", make: VW, model: /^touareg\b/i, years: [2010, 2018] },
+  { id: "auris-e180", make: TOYOTA, model: /^auris\b(?!.*(touring|estate))/i, years: [2013, 2018] },
+  { id: "kamiq", make: SKODA, model: /^kamiq\b/i, years: [2019, NOW] },
+  { id: "model3", make: /^tesla\b/i, model: /^model ?3\b/i, years: [2018, NOW] },
+  { id: "3008-1", make: PEUGEOT, model: /^3008\b/i, years: [2009, 2016] },
+  { id: "venga", make: KIA, model: /^venga\b/i, years: [2010, 2019] },
+  { id: "megane-3", make: RENAULT, model: /^megane\b(?!.*(sport tourer|estate|coupe|cabrio|convertible|grandtour))/i, years: [2009, 2015] },
+  { id: "mazda6-gj", make: /^mazda\b/i, model: /^(mazda ?)?6\b/i, years: [2013, 2023] },
+  { id: "ix35", make: HYUNDAI, model: /^ix-?35\b/i, years: [2010, 2015] },
+  { id: "niro-1", make: KIA, model: /^niro\b(?!.*ev)/i, years: [2016, 2022] },
+  { id: "kodiaq", make: SKODA, model: /^kodiaq\b/i, years: [2017, NOW] },
+  { id: "rio-ub", make: KIA, model: /^rio\b/i, years: [2011, 2016] },
+  { id: "ceed-3", make: KIA, model: /^c'?ee'?d\b(?!.*(sw|estate|sportswagon|pro|xceed))/i, years: [2019, NOW] },
+  { id: "disco-4", make: LR, model: /^discovery\b(?!.*sport)/i, years: [2009, 2016] },
+  { id: "civic-10", make: HONDA, model: /^civic\b(?!.*(type ?r|tourer))/i, years: [2017, 2021] },
 ];
 
 const OTHER_SHAPES = "estate|wagon|touring|tourer|avant|allroad|convertible|cabrio|roadster|pick ?-?up|chassis|tipper|dropside|minibus|limousine";
@@ -170,8 +228,8 @@ export function renderFor(v: { make?: string | null; model?: string | null; year
   for (const e of MODEL_RENDERS) {
     if (!e.make.test(make) || !e.model.test(model) || year < e.years[0] || year > e.years[1]) continue;
     const notShape = e.coupe ? NOT_THIS_COUPE : NOT_THIS_SHAPE;
-    if (!e.van && notShape.test(model)) return null;
-    if (body && (e.van ? !/van|panel|box|window|combi|kombi|lcv|light goods/.test(body) : notShape.test(body) || /van|panel/.test(body))) return null;
+    if (!e.van && !e.pickup && notShape.test(model)) return null;
+    if (body && (e.van ? !/van|panel|box|window|combi|kombi|lcv|light goods/.test(body) : e.pickup ? !/pick|truck|cab|utility/.test(body) : notShape.test(body) || /van|panel/.test(body))) return null;
     return `/cars/m/${e.id}.svg`;
   }
   return null;
