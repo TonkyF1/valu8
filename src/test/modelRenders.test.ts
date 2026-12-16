@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MODEL_RENDERS, renderFor } from "@/components/tesla/modelRenders";
 
@@ -57,6 +57,99 @@ describe("renderFor", () => {
     expect(r("FERRARI", "LAFERRARI", 2016)).toBeNull();
     expect(r("FORD", "FIESTA", 0)).toBeNull();
     expect(renderFor({})).toBeNull();
+  });
+  it.each([
+    ["BMW", "320D SE", 2009, "3series-e90"],
+    ["BMW", "3 SERIES", 2012, "3series-f30"],
+    ["BMW", "520D SE", 2012, "5series-f10"],
+    ["BMW", "118D SPORT", 2008, "1series-e87"],
+    ["BMW", "X3 XDRIVE20D SE", 2014, "x3-f25"],
+    ["MERCEDES-BENZ", "C220 CDI SPORT", 2010, "cclass-w204"],
+    ["MERCEDES-BENZ", "B180 SPORT", 2015, "bclass-w246"],
+    ["JAGUAR", "XF LUXURY", 2011, "xf-x250"],
+    ["FORD", "MONDEO ZETEC", 2011, "mondeo-mk4"],
+    ["FORD", "MONDEO TITANIUM", 2017, "mondeo-mk5"],
+    ["FORD", "C-MAX TITANIUM", 2014, "cmax-2"],
+    ["FORD", "KA", 2012, "ka-mk2"],
+    ["HONDA", "CIVIC", 2009, "civic-8"],
+    ["HONDA", "CIVIC", 2014, "civic-9"],
+    ["HONDA", "CIVIC", 2018, "civic-10"],
+    ["TOYOTA", "AURIS", 2015, "auris-e180"],
+    ["HYUNDAI", "IX35", 2012, "ix35"],
+    ["KIA", "RIO", 2013, "rio-ub"],
+    ["KIA", "CEED", 2020, "ceed-3"],
+    ["KIA", "XCEED", 2021, "xceed"],
+    ["KIA", "STONIC", 2019, "stonic"],
+    ["KIA", "NIRO", 2018, "niro-1"],
+    ["KIA", "VENGA", 2012, "venga"],
+    ["SEAT", "IBIZA", 2012, "ibiza-mk4"],
+    ["SEAT", "ARONA", 2019, "arona"],
+    ["SEAT", "ATECA", 2018, "ateca"],
+    ["SKODA", "SUPERB", 2018, "superb-3"],
+    ["SKODA", "KAROQ", 2019, "karoq"],
+    ["SKODA", "KODIAQ", 2020, "kodiaq"],
+    ["SKODA", "KAMIQ", 2021, "kamiq"],
+    ["VOLKSWAGEN", "SCIROCCO", 2012, "scirocco"],
+    ["VOLKSWAGEN", "TOUAREG", 2014, "touareg-2"],
+    ["RENAULT", "MEGANE", 2012, "megane-3"],
+    ["CITROEN", "DS3", 2013, "ds3"],
+    ["DS", "DS 3", 2017, "ds3"],
+    ["CITROEN", "C4 GRAND PICASSO", 2016, "c4picasso-2"],
+    ["PEUGEOT", "107", 2010, "107"],
+    ["PEUGEOT", "108", 2017, "108"],
+    ["PEUGEOT", "207", 2010, "207"],
+    ["PEUGEOT", "3008", 2013, "3008-1"],
+    ["PEUGEOT", "5008", 2019, "5008-2"],
+    ["NISSAN", "NOTE", 2016, "note-e12"],
+    ["NISSAN", "LEAF", 2019, "leaf-ze1"],
+    ["SUZUKI", "VITARA", 2018, "vitara-ly"],
+    ["SUZUKI", "SWIFT", 2013, "swift-3"],
+    ["MAZDA", "6", 2016, "mazda6-gj"],
+    ["JEEP", "RENEGADE", 2018, "renegade"],
+    ["MITSUBISHI", "OUTLANDER PHEV", 2017, "outlander-3"],
+    ["LAND ROVER", "FREELANDER", 2011, "freelander-2"],
+    ["LAND ROVER", "DISCOVERY", 2013, "disco-4"],
+    ["LAND ROVER", "RANGE ROVER VELAR", 2019, "velar"],
+    ["VOLVO", "XC40", 2020, "xc40"],
+    ["DACIA", "DUSTER", 2020, "dacia-duster2"],
+    ["AUDI", "TT", 2010, "tt-8j"],
+    ["VAUXHALL", "INSIGNIA SRI", 2013, "insignia-a"],
+    ["TESLA", "MODEL 3", 2021, "model3"],
+    ["HYUNDAI", "BAYON", 2022, "bayon"],
+  ])("selects batch 3 model %s %s (%s)", (make, model, year, id) => {
+    expect(r(make as string, model as string, year as number)).toBe("/cars/m/" + id + ".svg");
+  });
+  it("batch 3: vans and pick-ups only match their own body style", () => {
+    expect(r("RENAULT", "TRAFIC LL29 DCI", 2017, "PANEL VAN")).toBe("/cars/m/trafic-3.svg");
+    expect(r("VAUXHALL", "VIVARO 2900", 2017, "PANEL VAN")).toBe("/cars/m/trafic-3.svg");
+    expect(r("RENAULT", "TRAFIC", 2017, "HATCHBACK")).toBeNull();
+    expect(r("FORD", "RANGER WILDTRAK", 2019, "PICKUP")).toBe("/cars/m/ranger-t6.svg");
+    expect(r("FORD", "RANGER LIMITED", 2016)).toBe("/cars/m/ranger-t6.svg");
+    expect(r("FORD", "RANGER", 2016, "PANEL VAN")).toBeNull();
+  });
+  it("batch 3: other generations, estates and other shapes keep the body-type render", () => {
+    expect(r("BMW", "320D TOURING", 2009)).toBeNull();
+    expect(r("BMW", "330I CONVERTIBLE", 2010)).toBeNull();
+    expect(r("SKODA", "SUPERB", 2018, "ESTATE")).toBeNull();
+    expect(r("MAZDA", "6", 2016, "ESTATE")).toBeNull();
+    expect(r("FORD", "MONDEO", 2016, "ESTATE")).toBeNull();
+    expect(r("FORD", "GRAND C-MAX", 2016)).toBeNull();
+    expect(r("CITROEN", "DS3 CABRIO", 2014)).toBeNull();
+    expect(r("DS", "DS 3 CROSSBACK", 2020)).toBeNull();
+    expect(r("AUDI", "TT ROADSTER", 2010)).toBeNull();
+    expect(r("MITSUBISHI", "OUTLANDER", 2023)).toBeNull();
+    expect(r("DACIA", "DUSTER", 2012)).toBeNull();
+    expect(r("TESLA", "MODEL S", 2016)).toBeNull();
+    expect(r("HONDA", "CIVIC TYPE R", 2018)).toBeNull();
+  });
+  it("batch 3 renders are the same size and format as the earlier ones", () => {
+    const ids = ["3series-e90", "ds3", "5series-f10", "1series-e87", "cclass-w204", "trafic-3", "xf-x250", "cmax-2", "ibiza-mk4", "arona", "vitara-ly", "ka-mk2", "freelander-2", "stonic", "ateca", "outlander-3", "ranger-t6", "108", "karoq", "scirocco", "insignia-a", "mondeo-mk5", "leaf-ze1", "tt-8j", "c4picasso-2", "velar", "xc40", "dacia-duster2", "xceed", "bayon", "swift-3", "107", "bclass-w246", "5008-2", "civic-8", "renegade", "207", "mondeo-mk4", "x3-f25", "superb-3", "note-e12", "touareg-2", "auris-e180", "kamiq", "model3", "3008-1", "venga", "megane-3", "mazda6-gj", "ix35", "niro-1", "kodiaq", "rio-ub", "ceed-3", "disco-4", "civic-10"];
+    for (const id of ids) {
+      expect(MODEL_RENDERS.some((e) => e.id === id), id).toBe(true);
+      const svg = readFileSync("public/cars/m/" + id + ".svg", "utf8");
+      expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540"><image width="960" height="540" href="data:image/webp;base64,'), id).toBe(true);
+      expect(svg.length, id).toBeLessThan(90000);
+    }
   });
   it("every listed render ships", () => {
     const keys = MODEL_RENDERS.map((e) => `${e.id}|${e.make.source}`);
