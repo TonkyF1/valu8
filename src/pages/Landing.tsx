@@ -6,24 +6,14 @@ import { Footer } from "@/components/Footer";
 import { AccuracyDisclaimer } from "@/components/AccuracyDisclaimer";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSeo } from "@/lib/seo";
-import { TeslaFlow, type IdleApi } from "@/components/tesla/TeslaFlow";
+import { TeslaFlow } from "@/components/tesla/TeslaFlow";
 import { getRouteMeta } from "@/data/routeMeta";
 import { useReveal } from "@/components/home/HomeHook";
 import { HOME_FAQS } from "@/components/home/directions/shared";
-import { homeDirection, type HomeDirection } from "@/data/homeDirection";
 import { R1Below, R1Hero } from "@/components/home/r/R1";
-import { R2Below, R2Hero } from "@/components/home/r/R2";
-import { R3Below, R3Hero } from "@/components/home/r/R3";
-
-const DIRS: Record<HomeDirection, { hero: (api: IdleApi) => JSX.Element; Below: () => JSX.Element }> = {
-  r1: { hero: R1Hero, Below: R1Below },
-  r2: { hero: R2Hero, Below: R2Below },
-  r3: { hero: R3Hero, Below: R3Below },
-};
 
 export default function Landing() {
-  const [dir] = useState(homeDirection);
-  const D = DIRS[dir];
+  const dir = "r1";
   const { user, loading } = useAuth();
   // Once a car is on screen (details form or result) the homepage marketing steps aside: the flow carries one clean upsell.
   const [inFlow, setInFlow] = useState(false);
@@ -52,8 +42,8 @@ export default function Landing() {
       <TestModeBanner />
       <Header />
       <main id="main" className="flex-1">
-        <TeslaFlow onFlowChange={setInFlow} renderIdle={D.hero} idleClass={"home-" + dir} />
-        {!inFlow ? <D.Below /> : (
+        <TeslaFlow onFlowChange={setInFlow} renderIdle={R1Hero} idleClass={"home-" + dir} />
+        {!inFlow ? <R1Below /> : (
           <section className="container max-w-3xl pb-28 sm:pb-8">
             <AccuracyDisclaimer />
           </section>
