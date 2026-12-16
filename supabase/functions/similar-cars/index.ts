@@ -98,7 +98,7 @@ async function ensureCachedImage(l: Listing): Promise<string | null> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   {
-    const g = await guard(req, { feature: "similar", perMinute: 10, perDay: 150, ipPerHour: 120 });
+    const g = await guard(req, { feature: "similar", perMinute: 10, perDay: 150, ipPerHour: 120, guestIpPerHour: 40 });
     if (g.response) return g.response;
   }
 
