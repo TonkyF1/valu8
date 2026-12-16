@@ -36,6 +36,9 @@ const NotFound = lazyWithPreload(() => import("./pages/NotFound"));
 import Landing from "./pages/Landing";
 const Compare = lazy(() => import("./pages/Compare"));
 const Admin = lazy(() => import("./pages/Admin"));
+const Trade = lazy(() => import("./pages/Trade"));
+const TradeApp = lazy(() => import("./pages/TradeApp"));
+const TradeAdmin = lazy(() => import("./pages/TradeAdmin"));
 const Pricing = lazyWithPreload(() => import("./pages/Pricing"));
 import { CookieConsent } from "@/components/CookieConsent";
 const Check = lazyWithPreload(() => import("./pages/Check"));
@@ -104,6 +107,9 @@ const App = () => (
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/compare" element={<ProtectedRoute><Compare /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
+            <Route path="/trade" element={<Trade />} />
+            <Route path="/trade/app" element={<ProtectedRoute><TradeApp /></ProtectedRoute>} />
+            <Route path="/trade/admin" element={<ProtectedRoute><TradeAdmin /></ProtectedRoute>} />
             <Route path="/valuation/:id/analysing" element={<ProtectedRoute><Analysing /></ProtectedRoute>} />
             {/* Unprotected so guests can open their own report; Report loads guest reports via get-shared-valuation. */}
             <Route path="/valuation/:id" element={<ReportErrorBoundary><Report /></ReportErrorBoundary>} />

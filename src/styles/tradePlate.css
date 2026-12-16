@@ -1,0 +1,20 @@
+/* Valu8 Trade: a UK number plate drawn to the real 520 x 111 mm proportions.
+   Everything is sized in plate millimetres (--mm), so the character height (79 mm), stroke-width spacing (11 mm),
+   the "AB12 CDE" gap (33 mm), the keyline and the corner radius stay true at every size.
+   Font: UKNumberPlate (Charles Wright 2001 lookalike), already self-hosted for the main reg input (plate.css). */
+@font-face{font-family:'UKNumberPlate';src:url(/fonts/uk-number-plate.woff2) format('woff2');font-display:swap}
+.v8-plate{--h:26px;--mm:calc(var(--h) / 111);position:relative;display:inline-flex;align-items:stretch;flex:none;box-sizing:border-box;height:var(--h);width:calc(var(--mm) * 520);border-radius:max(3px,calc(var(--mm) * 11));color:#141414;vertical-align:middle;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 55%,rgba(0,0,0,.05) 100%),#F7D117;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.10),0 0 0 .5px rgba(0,0,0,.6),0 calc(var(--mm) * 5) calc(var(--mm) * 14) rgba(0,0,0,.42)}
+.v8-plate::after{content:"";position:absolute;inset:calc(var(--mm) * 5);border:max(1px,calc(var(--mm) * 3)) solid rgba(20,20,20,.9);border-radius:max(2px,calc(var(--mm) * 7));pointer-events:none}
+.v8-plate--white{background:linear-gradient(180deg,rgba(255,255,255,.6) 0%,rgba(255,255,255,0) 50%,rgba(0,0,0,.035) 100%),#F4F3EE}
+.v8-plate__band{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-sizing:border-box;flex:none;width:calc(var(--mm) * 46);margin:calc(var(--mm) * 5) 0 calc(var(--mm) * 5) calc(var(--mm) * 5);padding:calc(var(--mm) * 12) 0 calc(var(--mm) * 9);background:#0B3B9C;border-radius:max(2px,calc(var(--mm) * 7)) 0 0 max(2px,calc(var(--mm) * 7))}
+.v8-plate__band img{display:block;width:calc(var(--mm) * 32);height:calc(var(--mm) * 16);border-radius:1px}
+.v8-plate__band b{display:block;color:#fff;font:700 calc(var(--mm) * 25)/1 Inter,Arial,sans-serif;letter-spacing:.02em}
+.v8-plate__chars{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;min-width:0;white-space:nowrap;font-family:'UKNumberPlate',Arial Narrow,sans-serif;font-size:calc(var(--mm) * 115.5);line-height:1;letter-spacing:calc(var(--mm) * -2.2);padding-top:0;font-kerning:none;font-variant-ligatures:none}
+.v8-plate__gap{display:inline-block;width:calc(var(--mm) * 21);overflow:hidden}
+.v8-plate--band .v8-plate__chars{padding-right:calc(var(--mm) * 4)}
+.v8-plate--sm{--h:26px}
+.v8-plate--md{--h:34px}
+.v8-plate--lg{--h:56px}
+@media (max-width:767px){.v8-plate--sm{--h:24px}}

@@ -4,6 +4,7 @@
 // based on photos, mileage, history, MOT advisories and modifications.
 
 import { corsHeaders, guard, isAdminUser, json, ipKey, checkLimit, envInt, adminClient } from "../_shared/guard.ts";
+import { tradeGate, recordTradeUse } from "../_shared/tradeServer.ts";
 import { guessGearbox, hasGearbox } from "../_shared/gearbox.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { capturePosthogAiGeneration } from "../_shared/posthog.ts";
@@ -757,12 +758,20 @@ Deno.serve(async (req) => {
     // Price-first "quick" mode: same pricing engine, AI step skipped, returns only the headline private-sale range.
     // It has its own (separate) rate-limit bucket, needs no Turnstile token (the single-use token is kept for the full call),
     // saves nothing, uses no guest free-cap slot and never returns the paid-only figures.
-    const quickPeek = (await req.clone().json().catch(() => null)) as { quick?: unknown } | null;
-    const isQuick = quickPeek?.quick === true;
-    const g = isQuick
+    const quickPeek = (await req.clone().json().catch(() => null)) as { quick?: unknown; trade?: unknown } | null;
+    // Valu8 Trade multi-reg mode: the quick (no-AI) price path for a signed-in Trade plan holder, returning private,
+    // trade/part-ex and dealer figures for the results table. It goes through guard() like every call (bot filter,
+    // burst/day/IP limits, trader multiplier) in its own "analyse-trade" bucket; then the plan and its fair use are
+    // checked server-side (tradeGate). A valuation is counted only when it is priced, and nothing is saved.
+    const isTrade = quickPeek?.trade === true;
+    const isQuick = quickPeek?.quick === true || isTrade;
+    const g = isTrade
+      ? await guard(req, { feature: "analyse-trade", requireUser: true, turnstile: false, perMinute: 30, perDay: 1200, ipPerHour: 600 })
+      : isQuick
       ? await guard(req, { feature: "analyse-quick", requireUser: false, turnstile: false, perMinute: 6, perDay: 60, ipPerHour: 60, guestIpPerHour: 30 })
       : await guard(req, { feature: "analyse", requireUser: false, requirePremium: true, turnstile: true, perMinute: 4, perDay: 25, ipPerHour: 40, guestIpPerHour: 10, guestIpPerDay: 30 });
     if (g.response) return g.response;
+    if (isTrade) { const denied = await tradeGate(g.userId); if (denied) return denied; }
 
     const body = (await req.json().catch(() => null)) as AnalyseRequest | null;
     if (isQuick) {
@@ -1913,7 +1922,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
     // Quick mode ends here, once the headline range is final. Only offered when the figure does not depend on the AI
     // (market comps path, or the confident own-comps engine); otherwise the client simply waits for the full result.
     // Returns the private-sale range only (what the free report shows): no trade/retail/ask figures, nothing saved.
-    if (isQuick) {
+    if (isQuick && !isTrade) {
       if (valuationUnavailable || !(values.privateSale > 0) || !(dataSource === "marketcheck" || engineShown) || !(quickPrior > 0)) {
         return json({ quick: false });
       }
@@ -1995,6 +2004,21 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
     const motExpiryForText = body.motExpiry || currentMotExpiry(motEntries);
     const marketContext = sanitizeNarrativeYears(ai.marketContext ?? "", body.year, CURRENT_YEAR, allowedNarrativeYears);
     const sellerTip = sanitizeNarrativeYears(ai.sellerTip ?? "", body.year, CURRENT_YEAR, allowedNarrativeYears);
+
+    // Valu8 Trade: the figures for the multi-reg table, once every figure (including any trade adjustment above) is
+    // final. Priced only when the figure does not depend on the AI, as in quick mode; otherwise the row says so.
+    if (isTrade) {
+      if (valuationUnavailable || !(values.privateSale > 0) || !(dataSource === "marketcheck" || engineShown) || !(quickPrior > 0)) {
+        return json({ trade: true, priced: false, reason: valuationUnavailable ? "unpriced" : "needs_full" });
+      }
+      await recordTradeUse(g.userId!, body.registration);
+      return json({
+        trade: true, priced: true,
+        values: { privateSale: values.privateSale, dealerTradeIn: values.dealerTradeIn, dealerRetail: values.dealerRetail },
+        valueRange: { privateSaleLow: rangeLow, privateSaleHigh: rangeHigh },
+        confidence, pricedMiles,
+      });
+    }
 
     // ----- Build MOT history payload — REAL DVSA only. Never invent. -----
     // If a registration was supplied, we either show genuine DVSA history or

@@ -4,6 +4,7 @@ import { motDaysRemaining } from "../_shared/mot.ts";
 import { assessImport } from "../_shared/importCheck.ts";
 import { corsHeaders, guard, checkLimit, ipKey, envInt, json, adminClient } from "../_shared/guard.ts";
 import { guessGearbox } from "../_shared/gearbox.ts";
+import { tradeGate } from "../_shared/tradeServer.ts";
 
 interface LookupResponse {
   registration: string;
@@ -179,7 +180,16 @@ async function fetchDvsa(reg: string, apiKey: string | undefined): Promise<{ dat
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  {
+  // Valu8 Trade multi-reg: goes through guard() (bot filter, burst/day/IP limits, trader multiplier) in its own
+  // "lookup-trade" bucket sized for batches of 50, then the plan is checked server-side by tradeGate. Fair use is
+  // counted on the priced valuation, not the lookup.
+  const tradePeek = (await req.clone().json().catch(() => null)) as { trade?: unknown } | null;
+  if (tradePeek?.trade === true) {
+    const g = await guard(req, { feature: "lookup-trade", requireUser: true, perMinute: 60, perDay: 1500, ipPerHour: 600 });
+    if (g.response) return g.response;
+    const denied = await tradeGate(g.userId);
+    if (denied) return denied;
+  } else {
     const g = await guard(req, { feature: "lookup", requireUser: false, perMinute: 8, perDay: 60, ipPerHour: 60, guestIpPerHour: 20, guestIpPerDay: 40 });
     if (g.response) return g.response;
     const ipH = await ipKey(req);

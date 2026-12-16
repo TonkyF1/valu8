@@ -2,8 +2,9 @@
 // stripe-webhook), a redeemed referral (referral_shares, written only by the referral function) or a redeemed
 // free-report credit (report_credits, written only by the sale-report function).
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
+import { ownerHasTrade } from "./tradePlan.ts";
 
-export type Entitlement = { paid: false } | { paid: true; via: "purchase" | "referral" | "credit" };
+export type Entitlement = { paid: false } | { paid: true; via: "purchase" | "referral" | "credit" | "trade" };
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const GUEST_TOKEN_RE = /^[a-f0-9]{64}$/;
@@ -18,6 +19,7 @@ export async function reportEntitlement(db: SupabaseClient, valuationId: string)
   if (data && data.length) return { paid: true, via: "purchase" };
   if (ref && ref.length) return { paid: true, via: "referral" };
   if (credit && credit.length) return { paid: true, via: "credit" };
+  if (await ownerHasTrade(db, valuationId)) return { paid: true, via: "trade" };
   return { paid: false };
 }
 

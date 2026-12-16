@@ -158,7 +158,7 @@ export default function Report() {
   // webhook-written report_purchases row; ?session_id= only triggers a short re-check.
   const enforcedPremium = premiumEnforced();
   const [reportPaid, setReportPaid] = useState(false);
-  const [paidVia, setPaidVia] = useState<"purchase" | "referral" | "credit" | null>(null);
+  const [paidVia, setPaidVia] = useState<"purchase" | "referral" | "credit" | "trade" | null>(null);
   const [soldReported, setSoldReported] = useState(false);
   const paidToastShown = useRef(false);
   // Buying / Selling view of the paid report (?intent= from checkout, else the choice saved for this valuation).
