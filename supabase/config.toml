@@ -41,3 +41,6 @@ verify_jwt = false
 
 [functions.sale-report]
 verify_jwt = false
+
+[functions.harvest-ingest]
+verify_jwt = false

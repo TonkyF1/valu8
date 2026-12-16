@@ -92,6 +92,41 @@ describe("market_listings sync", () => {
   });
 });
 
+describe("market_listings sync through the harvest-ingest function (no service key)", () => {
+  const ienv = { SUPABASE_URL: "https://x.supabase.co/", HARVEST_INGEST_TOKEN: "tok" };
+  const ok = (extra = {}) => fakeFetch(200, JSON.stringify({ received: 1, accepted: 1, rejected: 0, ...extra }));
+  it("posts batches to /functions/v1/harvest-ingest with the token header and no service key", async () => {
+    const f = ok();
+    expect(await syncMarketListings([csv(), csv({ listing_id: "2", price: "0" })], { env: ienv, fetchFn: f.fn })).toBe(1);
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0].url).toBe("https://x.supabase.co/functions/v1/harvest-ingest");
+    expect(f.calls[0].init.method).toBe("POST");
+    expect(f.calls[0].init.headers["x-harvest-token"]).toBe("tok");
+    expect(f.calls[0].init.headers.Authorization).toBeUndefined();
+    const body = JSON.parse(f.calls[0].init.body);
+    expect(body.action).toBe("upsert");
+    expect(body.rows[0]).toMatchObject({ id: "gt1805585538", listed_on: "2026-12-02", location: null });
+  });
+  it("batches 500 rows per request", async () => {
+    const f = ok();
+    await syncMarketListings(Array.from({ length: 1201 }, (_, i) => csv({ listing_id: String(1000 + i) })), { env: ienv, fetchFn: f.fn });
+    expect(f.calls.map((c) => JSON.parse(c.init.body).rows.length)).toEqual([500, 500, 201]);
+  });
+  it("prefers the ingest function when both are set, and fails loudly on a rejected token", async () => {
+    const f = ok();
+    await syncMarketListings([csv()], { env: { ...ienv, SUPABASE_SERVICE_ROLE_KEY: "svc" }, fetchFn: f.fn });
+    expect(f.calls[0].url).toContain("/functions/v1/harvest-ingest");
+    await expect(syncMarketListings([csv()], { env: ienv, fetchFn: fakeFetch(401, "unauthorized").fn })).rejects.toThrow(/HTTP 401/);
+  });
+  it("reads freshness through the function", async () => {
+    const f = fakeFetch(200, JSON.stringify({ newest_last_seen: "2026-12-15", total: 9 }));
+    expect(await checkFreshness({ env: ienv, fetchFn: f.fn, today: "2026-12-16" })).toEqual({ last: "2026-12-15", age: 1 });
+    expect(f.calls[0].url).toBe("https://x.supabase.co/functions/v1/harvest-ingest");
+    expect(JSON.parse(f.calls[0].init.body)).toEqual({ action: "freshness" });
+    await expect(checkFreshness({ env: ienv, fetchFn: fakeFetch(200, JSON.stringify({ newest_last_seen: null })).fn })).rejects.toThrow(/empty/);
+  });
+});
+
 describe("freshness check", () => {
   const rowsResp = (d: string | null) => fakeFetch(200, JSON.stringify(d ? [{ last_seen: d }] : []));
   it("passes when the newest row is recent", async () => {

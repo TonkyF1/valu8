@@ -303,6 +303,6 @@ async function main() {
   console.log(JSON.stringify(summary));
   fs.appendFileSync(path.join(DIR, "runs.jsonl"), JSON.stringify(summary) + "\n");
   const changed = rows.filter((r) => r.last_seen === TODAY || r.status === "delisted");
-  if (process.env.SUPABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY) await syncMarketListings(changed);
+  if (process.env.SUPABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.HARVEST_INGEST_TOKEN) await syncMarketListings(changed);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) main().catch((e) => { console.error(e); process.exit(1); });
