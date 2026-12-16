@@ -10,19 +10,14 @@ import { getRouteMeta } from "@/data/routeMeta";
 import { useReveal } from "@/components/home/HomeHook";
 import { AccuracyDisclaimer } from "@/components/AccuracyDisclaimer";
 import { HOME_FAQS } from "@/components/home/directions/shared";
-import { AsideA, BelowA, LeadA } from "@/components/home/directions/DirA";
 import { AsideB, BelowB, LeadB } from "@/components/home/directions/DirB";
-import { AsideC, BelowC, LeadC } from "@/components/home/directions/DirC";
-import { homeDirection } from "@/data/homeDirection";
 
-const DIRS = { a: { Lead: LeadA, Aside: AsideA, Below: BelowA }, b: { Lead: LeadB, Aside: AsideB, Below: BelowB }, c: { Lead: LeadC, Aside: AsideC, Below: BelowC } };
 
 export default function Landing() {
   const { user, loading } = useAuth();
   // Once a car is on screen (details form or result) the homepage marketing steps aside: the flow carries one clean upsell.
   const [inFlow, setInFlow] = useState(false);
-  const [dir] = useState(homeDirection);
-  const D = DIRS[dir];
+  const dir = "b";
   useSeo(getRouteMeta("/"));
   useReveal(!inFlow);
   // Brand identity for Google (the build-time home HTML only carries the FAQ data). Same ids on every visit, so no duplicates.
@@ -48,8 +43,8 @@ export default function Landing() {
       <TestModeBanner />
       <Header />
       <main id="main" className="flex-1">
-        <TeslaFlow onFlowChange={setInFlow} dir={dir} idleLead={<D.Lead />} idleAside={<D.Aside />} />
-        {!inFlow ? <D.Below /> : <section className="container max-w-3xl pb-28 sm:pb-8"><AccuracyDisclaimer /></section>}
+        <TeslaFlow onFlowChange={setInFlow} dir={dir} idleLead={<LeadB />} idleAside={<AsideB />} />
+        {!inFlow ? <BelowB /> : <section className="container max-w-3xl pb-28 sm:pb-8"><AccuracyDisclaimer /></section>}
       </main>
       <Footer />
     </div>
