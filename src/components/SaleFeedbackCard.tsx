@@ -1,152 +1,182 @@
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Link } from "react-router-dom";
-import { HandCoins, Check, Pencil } from "lucide-react";
-import { toast } from "sonner";
-import { format } from "date-fns";
+import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { posthog } from "@/lib/posthog";
+import { SOLD_TO_CHIPS, type SoldTo } from "@/lib/saleFeedback";
 import {
-  type SaleFeedback, type SellerChannel, SELLER_CHANNEL_LABELS, SOLD_TO_LABELS, getSaleFeedback, validateSaleFeedback, withSaleFeedback, saleAccuracy,
-} from "@/lib/saleFeedback";
+  type CreditView, type SaleReportView, type SoldItStatus, type NotEligibleReason, NOT_ELIGIBLE_COPY, PROOF_ACCEPT, SOLD_IT_TERMS,
+  accuracyLine, checkProofFile, soldItApi, uploadProof, ukDay,
+} from "@/lib/soldIt";
 
 interface Props {
   valuationId: string;
-  report: unknown;
-  estimate: number | null | undefined;
-  onSaved?: (report: Record<string, unknown>) => void;
+  /** Called once a sale is saved, so the page can hide the "Still yours?" banner. */
+  onSaved?: () => void;
 }
 
-/** Owner-only card: "Sold it? Tell us the price". Never render on buyer share views. */
-export function SaleFeedbackCard({ valuationId, report, estimate, onSaved }: Props) {
-  const existing = getSaleFeedback(report);
+const CHIPS = Object.keys(SOLD_TO_CHIPS) as SoldTo[];
+const field = "w-full rounded-xl border border-white/15 bg-black/40 px-4 text-[#F7F5F3] placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D6C8]";
+
+function statusLine(status: SoldItStatus, credit: CreditView | null, reason: NotEligibleReason | null): string {
+  if (status === "verified") return credit ? "Verified. Your next Premium Report is free until " + ukDay(credit.expiresAt) + "." : "Verified. Thank you.";
+  if (status === "checking") return "We're checking the sale. Your free Premium usually arrives within a few days.";
+  if (status === "not_eligible") return NOT_ELIGIBLE_COPY[reason ?? "no_owner"];
+  if (status === "rejected") return "We couldn't verify this sale. Questions? Email hello@valu8.uk.";
+  return "Add proof and we'll verify the sale for your free Premium.";
+}
+
+/** Owner-only "Sold it?" card (signed-in owner or guest owner). Never render on buyer share views.
+ *  The estimate stays hidden until the price is entered, so it can't anchor the answer. */
+export function SaleFeedbackCard({ valuationId, onSaved }: Props) {
+  const [loaded, setLoaded] = useState(false);
+  const [report, setReport] = useState<SaleReportView | null>(null);
+  const [credit, setCredit] = useState<CreditView | null>(null);
   const [editing, setEditing] = useState(false);
-  const [price, setPrice] = useState(existing ? String(existing.salePrice) : "");
-  const [soldOn, setSoldOn] = useState(existing?.soldOn ?? "");
-  const [soldTo, setSoldTo] = useState<string>(existing?.soldTo ?? "");
-  const [notSold, setNotSold] = useState(false);
+  const [price, setPrice] = useState("");
+  const [month, setMonth] = useState("");
+  const [soldTo, setSoldTo] = useState<SoldTo | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notSold, setNotSold] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  // Dashboard links here with #sale-feedback; the report renders async so scroll once mounted.
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#sale-feedback")
+    let live = true;
+    soldItApi.status(valuationId).then((d) => { if (live) { setReport(d.report); setCredit(d.credit); } }).catch(() => null).finally(() => live && setLoaded(true));
+    return () => { live = false; };
+  }, [valuationId]);
+
+  // Dashboard and emails link here with #sale-feedback; the report renders async so scroll once mounted.
+  useEffect(() => {
+    if (loaded && typeof window !== "undefined" && window.location.hash === "#sale-feedback")
       document.getElementById("sale-feedback")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, []);
+  }, [loaded]);
 
-  // Mirror the answer into the shared outcomes table (outcome_type 'seller') so it counts in Readiness.
-  const recordOutcome = async (channel: SellerChannel, price: number | null, date: string | null) => {
-    const row = { kind: "valuation", item_id: valuationId, source: "user", outcome_type: "seller", seller_type: channel, outcome_price: price, outcome_date: date };
-    const { data: prev } = await supabase.from("check_outcomes").select("id").eq("kind", "valuation").eq("item_id", valuationId).eq("source", "user").maybeSingle();
-    const { error: e } = prev
-      ? await supabase.from("check_outcomes").update({ ...row, recorded_at: new Date().toISOString() }).eq("id", prev.id)
-      : await supabase.from("check_outcomes").insert(row);
-    if (e) throw e;
-  };
+  const pickFile = (f: File | null) => { const e = checkProofFile(f); setError(e); setFile(e ? null : f); };
 
-  const save = async () => {
-    if (soldTo === "not_sold") {
-      setBusy(true); setError(null);
-      try {
-        await recordOutcome("not_sold", null, null);
-        toast.success("Thanks — we'll check in again later.");
-        setNotSold(true);
-      } catch (e) {
-        toast.error("Couldn't save that", { description: (e as Error)?.message ?? "Please try again" });
-      } finally { setBusy(false); }
-      return;
-    }
-    const res = validateSaleFeedback({ salePrice: price, soldOn: soldOn || null, soldTo: soldTo || null });
-    if (res.ok === false) { setError(res.error); return; }
-    setError(null); setBusy(true);
+  const submit = async () => {
+    if (!soldTo) { setError("Choose who bought it"); return; }
+    if (!price.trim()) { setError("Enter the price it sold for"); return; }
+    setBusy(true); setError(null);
     try {
-      // Re-read the latest report so we never overwrite other fields with stale state.
-      const { data, error: readErr } = await supabase.from("valuations").select("report").eq("id", valuationId).maybeSingle();
-      if (readErr || !data) throw readErr ?? new Error("Valuation not found");
-      const fb: SaleFeedback = { ...res.value, recordedAt: new Date().toISOString(), estimateAtTime: estimate ?? null };
-      const next = withSaleFeedback((data.report ?? {}) as Record<string, unknown>, fb);
-      const { error: upErr } = await supabase.from("valuations").update({ report: next as any }).eq("id", valuationId);
-      if (upErr) throw upErr;
-      try { await recordOutcome(fb.soldTo ?? "private", fb.salePrice, fb.soldOn ?? null); } catch { /* sale already saved on the report */ }
-      try { posthog.capture?.("sale_feedback_saved", { sold_to: fb.soldTo ?? null, accuracy_pct: saleAccuracy(fb.salePrice, estimate) }); } catch { /* analytics optional */ }
-      toast.success("Thanks — that really helps", { description: "Real sale prices help us improve Valu8's valuations." });
-      setEditing(false);
-      onSaved?.(next);
+      const res = await soldItApi.submit(valuationId, { salePrice: price, soldOn: month || null, soldTo, proofType: file?.type ?? null });
+      let status = res.status;
+      if (file && res.upload) { await uploadProof(res.upload, file); status = (await soldItApi.proofUploaded(valuationId)).status; }
+      const cleaned = Math.round(Number(price.replace(/[£,\s]/g, "")));
+      setReport({ status, salePrice: cleaned, soldOn: month ? month + "-01" : null, soldTo, estimate: res.estimate, accuracyPct: res.accuracyPct, proofReceived: !!file || !!report?.proofReceived, notEligibleReason: res.notEligibleReason });
+      setEditing(false); setFile(null);
+      try { posthog.capture?.("sale_feedback_saved", { sold_to: soldTo, accuracy_pct: res.accuracyPct, with_proof: !!file, status }); } catch { /* analytics optional */ }
+      onSaved?.();
     } catch (e) {
-      toast.error("Couldn't save the sale price", { description: (e as Error)?.message ?? "Please try again" });
+      setError((e as Error)?.message || "Couldn't save that. Please try again.");
     } finally { setBusy(false); }
   };
 
-  if (notSold && !existing) {
-    return (
-      <section id="sale-feedback" className="premium-card p-5 sm:p-6 mt-6 scroll-mt-44" aria-label="Sale price feedback">
-        <p className="font-semibold">Not sold yet — got it.</p>
-        <p className="text-sm text-muted-foreground mt-0.5">Come back here once it's gone and tell us what you got.</p>
-      </section>
-    );
-  }
+  const addProofLater = async (f: File | null) => {
+    const e = checkProofFile(f); if (e || !f || !report) { setError(e); return; }
+    setBusy(true); setError(null);
+    try {
+      const res = await soldItApi.submit(valuationId, { salePrice: String(report.salePrice), soldOn: report.soldOn ? report.soldOn.slice(0, 7) : null, soldTo: report.soldTo, proofType: f.type });
+      if (res.upload) await uploadProof(res.upload, f);
+      const { status } = await soldItApi.proofUploaded(valuationId);
+      setReport({ ...report, status, proofReceived: true });
+    } catch (err) { setError((err as Error)?.message || "The proof didn't upload. Please try again."); } finally { setBusy(false); }
+  };
 
-  if (existing && !editing) {
-    const diff = saleAccuracy(existing.salePrice, existing.estimateAtTime ?? estimate);
-    return (
-      <section id="sale-feedback" className="premium-card p-5 sm:p-6 mt-6 scroll-mt-44" aria-label="Sale price feedback">
-        <div className="flex items-start gap-3">
-          <div className="h-9 w-9 rounded-xl bg-primary/10 grid place-items-center ring-1 ring-primary/20 shrink-0"><Check className="h-4 w-4 text-primary" aria-hidden /></div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-semibold tracking-tight">Sold for £{existing.salePrice.toLocaleString("en-GB")}</h3>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {[existing.soldTo ? SOLD_TO_LABELS[existing.soldTo] : null, existing.soldOn ? format(new Date(`${existing.soldOn}T00:00:00`), "d MMM yyyy") : null].filter(Boolean).join(" · ") || "Thanks for telling us."}
-              {diff !== null && <> · {Math.abs(diff) < 0.5 ? "right on our estimate" : `${Math.abs(diff)}% ${diff > 0 ? "above" : "below"} our estimate`}</>}
-            </p>
-            {diff !== null && (
-              <p className="text-xs text-primary mt-1 font-medium">
-                {Math.abs(diff) < 2 ? "Spot on — this helps a lot." : diff > 0 ? "You did better than our estimate." : "Useful data — thanks for sharing."}
-              </p>
-            )}
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" aria-hidden /> Edit</Button>
-        </div>
-      </section>
-    );
-  }
+  const markNotSold = async () => {
+    setBusy(true); setError(null);
+    try { await soldItApi.notSold(valuationId); setNotSold(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
 
-  return (
-    <section id="sale-feedback" className="relative rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6 mt-6 scroll-mt-44 shadow-[0_0_40px_-12px_hsl(var(--primary)/0.45)]" aria-label="Sale price feedback">
-      <div className="flex items-start gap-3 mb-4">
-        <div className="h-11 w-11 rounded-xl bg-primary/15 grid place-items-center ring-1 ring-primary/30 shrink-0"><HandCoins className="h-5 w-5 text-primary" aria-hidden /></div>
-        <div>
-          <h3 className="text-lg font-semibold tracking-tight">Sold it? Tell us what you got</h3>
-          <p className="text-sm text-muted-foreground mt-0.5">Takes 10 seconds. Real sale prices help us improve future valuations for everyone.</p>
-          <p className="text-xs text-primary mt-1.5 font-medium">Submit to help improve our valuations. Your individual price stays private.</p>
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="sf-price">Price you got (£)</Label>
-          <Input id="sf-price" disabled={soldTo === "not_sold"} inputMode="numeric" placeholder="e.g. 8,500" value={price} onChange={(e) => setPrice(e.target.value)} />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="sf-date">Date sold <span className="text-muted-foreground font-normal">(optional)</span></Label>
-          <Input id="sf-date" disabled={soldTo === "not_sold"} type="date" max={new Date().toISOString().slice(0, 10)} value={soldOn} onChange={(e) => setSoldOn(e.target.value)} />
-        </div>
-        <div className="grid gap-1.5">
-          <Label>How did it go?</Label>
-          <Select value={soldTo} onValueChange={setSoldTo}>
-            <SelectTrigger aria-label="How did it go?"><SelectValue placeholder="Choose…" /></SelectTrigger>
-            <SelectContent>
-              {(Object.keys(SELLER_CHANNEL_LABELS) as SellerChannel[]).map((k) => <SelectItem key={k} value={k}>{SELLER_CHANNEL_LABELS[k]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      {error && <p className="text-sm text-destructive mt-2" role="alert">{error}</p>}
-      <div className="flex gap-2 mt-4">
-        <Button variant="hero" onClick={save} disabled={busy} className="min-h-[44px]">{busy ? "Saving…" : soldTo === "not_sold" ? "Save" : "Save sale price"}</Button>
-        {existing && <Button variant="ghost" onClick={() => setEditing(false)} disabled={busy}>Cancel</Button>}
-      </div>
+  const shell = (children: React.ReactNode) => (
+    <section id="sale-feedback" aria-label="Sold it?" data-testid="sold-it-card"
+      className="mt-6 scroll-mt-44 rounded-2xl border border-white/10 p-6 sm:p-8"
+      style={{ background: "#0B0B0B", color: "#F7F5F3", fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" }}>
+      {children}
     </section>
   );
+
+  if (!loaded) return null;
+
+  if (notSold && !report) return shell(<>
+    <p className="text-2xl font-semibold tracking-tight">Not sold yet. Got it.</p>
+    <p className="mt-2 text-sm text-white/60">Come back once it's gone. Your free Premium will be waiting.</p>
+  </>);
+
+  if (report && !editing) {
+    const line = accuracyLine(report.salePrice, report.estimate, report.accuracyPct);
+    return shell(<div data-testid="sold-it-done">
+      <div className="flex items-center gap-2 text-sm font-medium" style={{ color: "#00D6C8" }}><Check className="h-4 w-4" aria-hidden /> Sale saved</div>
+      <p className="mt-3 text-4xl font-semibold tracking-tight">Thank you.</p>
+      {line && <p className="mt-3 text-base text-white/80">{line}</p>}
+      <p className="mt-2 text-base text-white/80" data-testid="sold-it-status">{statusLine(report.status, credit, report.notEligibleReason)}</p>
+      {report.status === "needs_proof" && (
+        <div className="mt-5">
+          <input ref={fileRef} type="file" accept={PROOF_ACCEPT} className="sr-only" aria-label="Add proof" onChange={(e) => void addProofLater(e.target.files?.[0] ?? null)} />
+          <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}
+            className="min-h-[48px] w-full rounded-xl border border-dashed border-white/25 px-4 text-sm font-semibold hover:border-[#00D6C8] sm:w-auto">
+            {busy ? "Uploading…" : "Add proof"}
+          </button>
+          <p className="mt-2 text-xs text-white/50">Advert marked sold, invoice, or the V5C new-keeper slip with names covered. Deleted once checked.</p>
+        </div>
+      )}
+      {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+      {report.status !== "verified" && report.status !== "not_eligible" && (
+        <button type="button" className="mt-5 text-sm text-white/50 underline underline-offset-4 hover:text-white" onClick={() => {
+          setPrice(String(report.salePrice)); setMonth(report.soldOn ? report.soldOn.slice(0, 7) : ""); setSoldTo(report.soldTo); setEditing(true);
+        }}>Edit</button>
+      )}
+    </div>);
+  }
+
+  return shell(<>
+    <h3 className="text-4xl font-semibold tracking-tight sm:text-5xl">Sold it?</h3>
+    <p className="mt-2 text-base text-white/70">Tell us what you got. Get your next Premium Report free.</p>
+
+    <div className="mt-6 grid gap-4">
+      <label className="grid gap-1.5">
+        <span className="text-xs uppercase tracking-wider text-white/50">Sale price</span>
+        <span className="relative">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-white/40" aria-hidden>£</span>
+          <input inputMode="numeric" autoComplete="off" placeholder="8,250" value={price} onChange={(e) => setPrice(e.target.value)}
+            className={field + " h-14 pl-9 text-2xl font-semibold tabular-nums"} aria-label="Sale price in pounds" />
+        </span>
+      </label>
+      <label className="grid gap-1.5">
+        <span className="text-xs uppercase tracking-wider text-white/50">Month sold</span>
+        <input type="month" value={month} max={new Date().toISOString().slice(0, 7)} onChange={(e) => setMonth(e.target.value)} className={field + " h-12 text-base"} aria-label="Month sold" />
+      </label>
+      <fieldset className="grid gap-1.5">
+        <legend className="mb-1.5 text-xs uppercase tracking-wider text-white/50">Who bought it</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {CHIPS.map((k) => (
+            <button key={k} type="button" aria-pressed={soldTo === k} onClick={() => setSoldTo(k)}
+              className={"min-h-[48px] rounded-xl border px-3 text-sm font-medium transition " + (soldTo === k ? "border-[#00D6C8] bg-[#00D6C8]/10 text-white" : "border-white/15 text-white/80 hover:border-white/40")}>
+              {SOLD_TO_CHIPS[k]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div>
+        <input ref={fileRef} type="file" accept={PROOF_ACCEPT} className="sr-only" aria-label="Add proof (optional)" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
+        <button type="button" onClick={() => fileRef.current?.click()}
+          className="min-h-[48px] w-full rounded-xl border border-dashed border-white/25 px-4 text-left text-sm hover:border-[#00D6C8]">
+          {file ? <span className="font-medium">Proof added: <span className="text-white/60">{file.name}</span></span> : <span className="font-medium">Add proof <span className="font-normal text-white/50">(optional)</span></span>}
+        </button>
+        <p className="mt-2 text-xs leading-relaxed text-white/50">Advert marked sold, invoice, or the V5C new-keeper slip with names covered. It's how we verify the sale for your free Premium, and we delete it once checked.</p>
+      </div>
+    </div>
+
+    {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+    <button type="button" onClick={() => void submit()} disabled={busy} data-testid="sold-it-submit"
+      className="mt-6 min-h-[52px] w-full rounded-xl px-6 text-base font-semibold transition hover:brightness-110 disabled:opacity-60"
+      style={{ background: "#00D6C8", color: "#111111" }}>
+      {busy ? "Saving…" : "Claim free Premium"}
+    </button>
+    <p className="mt-3 text-center text-xs text-white/50">{SOLD_IT_TERMS}</p>
+    {!report && (
+      <button type="button" disabled={busy} onClick={() => void markNotSold()} className="mt-4 block w-full text-center text-sm text-white/50 underline underline-offset-4 hover:text-white">Not sold yet</button>
+    )}
+    {editing && <button type="button" onClick={() => setEditing(false)} className="mt-3 block w-full text-center text-sm text-white/50 hover:text-white">Cancel</button>}
+  </>);
 }
