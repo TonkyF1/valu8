@@ -14,6 +14,7 @@ import {
   TradeError, type DealListRow, type TradeResult, type TradeStatus, type WatchRow,
 } from "@/lib/trade/api";
 import { downloadBuyerPdf } from "@/lib/trade/buyerPdf";
+import { RegPlate } from "@/components/trade/RegPlate";
 import { resultsCsv } from "@/lib/trade/results";
 import { DEAL_TEMPLATE_CSV, DEALS_PER_CREDIT, MAX_BATCH, PROOF_RETENTION_DAYS, parseDealCsv, parseRegInput, type DealParse } from "../../supabase/functions/_shared/tradePlan";
 
@@ -128,7 +129,7 @@ function ValueTab({ status, onUsed, watched, onWatched }: { status: TradeStatus 
             {rows.map((r) => (
               <li key={r.registration} className="rounded-2xl border border-border/60 bg-card/50 p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div><span className="inline-block rounded bg-[#FFD500] px-1.5 py-0.5 font-mono text-xs font-bold text-black">{fmtReg(r.registration)}</span><div className="mt-1 text-sm text-foreground/85">{[r.year, r.make, r.model].filter(Boolean).join(" ") || (r.state === "queued" || r.state === "working" ? "…" : "")}</div></div>
+                  <div><RegPlate reg={r.registration} size="md" /><div className="mt-2 text-sm text-foreground/85">{[r.year, r.make, r.model].filter(Boolean).join(" ") || (r.state === "queued" || r.state === "working" ? "…" : "")}</div></div>
                   <div className="text-right text-xs text-muted-foreground tabular-nums">{r.mileage ? r.mileage.toLocaleString("en-GB") + " mi" : ""}{r.mileageSource === "mot" && r.mileage ? <div>last MOT</div> : null}</div>
                 </div>
                 {r.state === "done" ? (<>
@@ -151,7 +152,7 @@ function ValueTab({ status, onUsed, watched, onWatched }: { status: TradeStatus 
               <tbody className="divide-y divide-border/60">
                 {rows.map((r) => (
                   <tr key={r.registration} className="align-top">
-                    <td className="px-4 py-3"><span className="inline-block rounded bg-[#FFD500] px-1.5 py-0.5 font-mono text-xs font-bold text-black">{fmtReg(r.registration)}</span><div className="mt-1 text-foreground/85">{[r.year, r.make, r.model].filter(Boolean).join(" ") || (r.state === "queued" || r.state === "working" ? "…" : "")}</div></td>
+                    <td className="px-4 py-3"><RegPlate reg={r.registration} size="sm" /><div className="mt-2 text-foreground/85">{[r.year, r.make, r.model].filter(Boolean).join(" ") || (r.state === "queued" || r.state === "working" ? "…" : "")}</div></td>
                     <td className="px-3 py-3 text-right tabular-nums text-foreground/85">{r.mileage ? r.mileage.toLocaleString("en-GB") : "–"}{r.mileageSource === "mot" && r.mileage ? <div className="text-xs text-muted-foreground">last MOT</div> : null}</td>
                     {r.state === "done" ? (<>
                       <td className="px-3 py-3 text-right"><Money v={r.privateSale} strong />{r.privateLow && r.privateHigh && r.privateLow < r.privateHigh ? <div className="text-xs text-muted-foreground tabular-nums">{gbp(r.privateLow)}–{gbp(r.privateHigh)}</div> : null}</td>
@@ -203,7 +204,7 @@ function WatchTab({ status, rows, setRows, onUsed }: { status: TradeStatus | nul
           return (
             <li key={w.id} className="rounded-2xl border border-border/60 bg-card/50 p-4">
               <div className="flex items-start justify-between gap-3">
-                <div><span className="inline-block rounded bg-[#FFD500] px-1.5 py-0.5 font-mono text-xs font-bold text-black">{fmtReg(w.registration)}</span><div className="mt-1 text-sm text-foreground/85">{w.label ?? ""}</div></div>
+                <div><RegPlate reg={w.registration} size="md" /><div className="mt-2 text-sm text-foreground/85">{w.label ?? ""}</div></div>
                 <div className="flex -mr-2">
                   <Button variant="ghost" size="icon" aria-label="Refresh" disabled={!active || busy.has(w.id)} onClick={() => refresh([w])}><RefreshCw className={"h-4 w-4 " + (busy.has(w.id) ? "animate-spin" : "")} /></Button>
                   <Button variant="ghost" size="icon" aria-label="Remove" onClick={async () => { try { await removeWatch(w.id); setRows((p) => (p ?? []).filter((x) => x.id !== w.id)); } catch (e) { toast.error((e as Error).message); } }}><Trash2 className="h-4 w-4" /></Button>
@@ -229,7 +230,7 @@ function WatchTab({ status, rows, setRows, onUsed }: { status: TradeStatus | nul
               const c = watchChange(w);
               return (
                 <tr key={w.id}>
-                  <td className="px-4 py-3"><span className="inline-block rounded bg-[#FFD500] px-1.5 py-0.5 font-mono text-xs font-bold text-black">{fmtReg(w.registration)}</span><div className="mt-1 text-foreground/85">{w.label ?? ""}{w.mileage ? <span className="text-muted-foreground"> · {w.mileage.toLocaleString("en-GB")} mi</span> : null}</div></td>
+                  <td className="px-4 py-3"><RegPlate reg={w.registration} size="sm" /><div className="mt-2 text-foreground/85">{w.label ?? ""}{w.mileage ? <span className="text-muted-foreground"> · {w.mileage.toLocaleString("en-GB")} mi</span> : null}</div></td>
                   <td className="px-3 py-3 text-right"><Money v={w.private_value} strong /></td>
                   <td className="px-3 py-3 text-right tabular-nums">{c ? <span className={"inline-flex items-center gap-1 " + (c.diff > 0 ? "text-[hsl(var(--success))]" : c.diff < 0 ? "text-destructive" : "text-muted-foreground")}>{c.diff > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : c.diff < 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : null}{c.diff === 0 ? "No change" : (c.diff > 0 ? "+" : "−") + gbp(Math.abs(c.diff)) + " (" + (c.pct > 0 ? "+" : "") + c.pct + "%)"}</span> : <span className="text-muted-foreground">First look</span>}{w.prev_checked_at ? <div className="text-xs text-muted-foreground">vs {ukDate(w.prev_checked_at)}</div> : null}</td>
                   <td className="px-3 py-3 text-right"><span className="tabular-nums font-semibold text-primary">{gbp(w.trade_value)}</span></td>

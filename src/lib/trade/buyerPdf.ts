@@ -3,6 +3,7 @@
 // which is the trader's own buying price.
 import type { TradeResult } from "@/lib/trade/api";
 import { fitFontSize } from "@/lib/pdfPremium";
+import { drawPlate, loadPlateFont, registerPlateFont } from "@/lib/trade/platePdf";
 
 type RGB = [number, number, number];
 const INK: RGB = [17, 17, 17], NIGHT: RGB = [11, 11, 11], PAPER: RGB = [250, 249, 247], MUTED: RGB = [96, 96, 96], LINE: RGB = [226, 224, 220], TEAL: RGB = [0, 214, 200];
@@ -34,8 +35,9 @@ export function buyerPdfFilename(r: TradeResult): string {
 
 export async function downloadBuyerPdf(r: TradeResult, asking?: number | null): Promise<void> {
   const s = buyerSheet(r, asking);
-  const { default: JsPDF } = await import("jspdf");
+  const [{ default: JsPDF }, plateB64] = await Promise.all([import("jspdf"), loadPlateFont()]);
   const doc = new JsPDF({ unit: "pt", format: "a4" });
+  const plateFont = registerPlateFont(doc, plateB64);
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 48, cw = W - 2 * m;
   const font = (style: "normal" | "bold", size: number, c: RGB = INK) => { doc.setFont("helvetica", style); doc.setFontSize(size); doc.setTextColor(...c); };
 
@@ -47,8 +49,9 @@ export async function downloadBuyerPdf(r: TradeResult, asking?: number | null): 
   font("normal", 8, [200, 200, 200]); doc.text("Valued " + s.date, W - m, 44, { align: "right" });
 
   let y = 116;
-  doc.setFont("helvetica", "bold"); doc.setTextColor(...INK); fitFontSize(doc, s.title, cw - 130, 24, 14); doc.text(s.title, m, y);
-  doc.setFillColor(255, 213, 0); doc.roundedRect(W - m - 112, y - 19, 112, 27, 3, 3, "F"); font("bold", 14); doc.text(s.reg, W - m - 56, y, { align: "center" });
+  const plateH = 32, plateW = (520 / 111) * plateH;
+  doc.setFont("helvetica", "bold"); doc.setTextColor(...INK); fitFontSize(doc, s.title, cw - plateW - 20, 24, 14); doc.text(s.title, m, y);
+  drawPlate(doc, s.reg, W - m - plateW, y - 24, plateH, plateFont);
   if (s.facts) { font("normal", 10, MUTED); doc.text(s.facts, m, y + 20); }
   y += 50;
 
