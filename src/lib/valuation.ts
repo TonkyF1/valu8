@@ -40,6 +40,8 @@ export interface ValuationReport {
   conditionScore: number | null;
   conditionLabel: string;
   values: { dealerTradeIn: number; privateSale: number; dealerRetail: number };
+  /** Set when the part-exchange figure was nudged for this month's trade prices (supabase/functions/_shared/marketTrade.ts). */
+  tradeMarket?: { note: string; pct: number; asOf: string | null };
   valuationUnavailable?: boolean;
   valueRange?: { privateSaleLow: number; privateSaleHigh: number };
   valueReasoning?: string;

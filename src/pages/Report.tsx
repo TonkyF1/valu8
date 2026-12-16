@@ -60,7 +60,9 @@ import { EmailValuationBox } from "@/components/EmailValuationBox";
 import { OPEN_CHECKOUT_EVENT, PriceUnlock } from "@/components/tesla/CheckoutParts";
 import { claimGuestValuations, clearReturnTo, isGuestValuation, peekGuestToken, setReturnTo } from "@/lib/guest";
 import { priceBandGeometry } from "@/lib/priceBand";
-import { ReportNav, SoldItPrompt, useReportSections } from "@/components/report/ReportNav";
+import { ReportNav, useReportSections } from "@/components/report/ReportNav";
+import { SoldItBanner } from "@/components/SoldItBanner";
+import { needsSaleFeedbackPrompt } from "@/lib/saleFeedback";
 import { ShareCard, completeReferral } from "@/components/ShareCard";
 import { clearShareRef, getShareRef } from "@/lib/attribution";
 import { MotHistoryByYear } from "@/components/report/MotHistoryByYear";
@@ -156,7 +158,8 @@ export default function Report() {
   // webhook-written report_purchases row; ?session_id= only triggers a short re-check.
   const enforcedPremium = premiumEnforced();
   const [reportPaid, setReportPaid] = useState(false);
-  const [paidVia, setPaidVia] = useState<"purchase" | "referral" | null>(null);
+  const [paidVia, setPaidVia] = useState<"purchase" | "referral" | "credit" | null>(null);
+  const [soldReported, setSoldReported] = useState(false);
   const paidToastShown = useRef(false);
   // Buying / Selling view of the paid report (?intent= from checkout, else the choice saved for this valuation).
   const [reportIntent, setReportIntent] = useState<Intent>(() => initialReportIntent(id, location.search));
@@ -654,12 +657,10 @@ export default function Report() {
             openedVia={reportPaid ? (paidVia ?? "purchase") : isAdmin ? "admin" : undefined}
             extras={<>
               {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && <SectionBoundary><ValuationFeedbackCard valuationId={v.id} isGuest={isGuest} /></SectionBoundary>}
-              {!isShared && user && (v as any).user_id === user.id && !getSaleFeedback(v.report) && <SoldItPrompt />}
-              {!isShared && user && (v as any).user_id === user.id && (
+              {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && !(v.report as any)?.valuationUnavailable && !getSaleFeedback(v.report) && needsSaleFeedbackPrompt({ created_at: (v as any).created_at, private_value: (v as any).private_value, report: v.report }) && <SoldItBanner valuationId={v.id} hidden={soldReported} />}
+              {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && !(v.report as any)?.valuationUnavailable && (
                 <SectionBoundary>
-                  <SaleFeedbackCard valuationId={v.id} report={v.report}
-                    estimate={normaliseReportPricing(v.report).privateSale || null}
-                    onSaved={(next) => setV((prev) => (prev ? { ...prev, report: next as unknown as ValuationReport } : prev))} />
+                  <SaleFeedbackCard valuationId={v.id} onSaved={() => setSoldReported(true)} />
                 </SectionBoundary>
               )}
               <HistoryCheckButton registration={v.registration} placement={isShared ? "shared" : "report_premium"} title={reportIntent === "buying" ? HISTORY_TITLE_BUYING : undefined} />
@@ -1143,7 +1144,7 @@ export default function Report() {
           </SectionBoundary>
         )}
 
-        {!isShared && user && (v as any).user_id === user.id && !valuationUnavailable && !getSaleFeedback(v.report) && <SoldItPrompt />}
+        {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && !valuationUnavailable && !getSaleFeedback(v.report) && needsSaleFeedbackPrompt({ created_at: (v as any).created_at, private_value: (v as any).private_value, report: v.report }) && <SoldItBanner valuationId={v.id} hidden={soldReported} />}
         {isGuest && <GuestSavePrompt valuationId={v.id} />}
         <div id="r-details" className="scroll-mt-44" />
         {/* Honest analysis — max 2 bullets, punchy */}
@@ -1356,14 +1357,9 @@ export default function Report() {
         {!valuationUnavailable && <HistoryCheckButton registration={v.registration} placement={isShared ? "shared" : "report"} title={reportIntent === "buying" ? HISTORY_TITLE_BUYING : undefined} />}
 
         {/* Sale feedback: placed after the detail sections (end of the reading flow) so it does not interrupt the report; real sale prices power /accuracy */}
-        {!isShared && user && (v as any).user_id === user.id && (
+        {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && !valuationUnavailable && (
           <SectionBoundary>
-            <SaleFeedbackCard
-              valuationId={v.id}
-              report={v.report}
-              estimate={(v.report as any)?.valuationUnavailable ? null : (v.report?.values?.privateSale ? normaliseReportPricing(v.report).privateSale : null)}
-              onSaved={(next) => setV((prev) => (prev ? { ...prev, report: next as unknown as ValuationReport } : prev))}
-            />
+            <SaleFeedbackCard valuationId={v.id} onSaved={() => setSoldReported(true)} />
           </SectionBoundary>
         )}
 

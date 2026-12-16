@@ -36,6 +36,8 @@ import { discardOdometerOutliers } from "../_shared/motOdometer.ts";
 import { unpricedReason } from "../_shared/unpricedReason.ts";
 import { lessCertainPriceRange } from "../_shared/cheapRange.ts";
 import { resolveVariant, perfCompReference, variantToken, reconcileProsePrices, stripPriceSentences, proseRatio, sanityVerdict, aiTextVariant, optionRegex, MIN_VARIANT_COMPS, type ShownPrices, type PerfCompRow } from "../_shared/variantGuard.ts";
+import { marketTradeAdjustment, applyTradeFactor, tradeMarketLabel, type TradeAdjustResult } from "../_shared/marketTrade.ts";
+import { MARKET_DATA } from "../_shared/marketData.ts";
 import { compAdjustedAnchor, privateFromRetail, tradeFrom, calibrateAiPrivate, privateRange, highMileagePenalty, sumPhotoImpacts, dedupeReportText, finalisePricing, reconcileMileage, mileageNoteText, marketConfidenceTier, filterCompsBySpec, dealerToPrivate, motPenaltyItems, retailFromPrivate, declaredStatusItems, applyCheapCarRules, aiPathAdjustments, type LedgerItem } from "../_shared/pricing.ts";
 import { validatePhotoInsights, fixableUpside } from "../_shared/photo-insights.ts";
 import { photoConditionScore, neutralConditionScore, expertInsightFromCondition } from "../_shared/photoCondition.ts";
@@ -1925,6 +1927,20 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
       });
     }
 
+    // Market-adjusted trade: nudge ONLY the part-exchange figure by how far this month's trade guide move (Cap HPI) is
+    // from a usual month, by age band (capped ±5%, fades out when the data is over 30-45 days old). Private, range,
+    // ask and retail already follow live adverts and are never touched. See _shared/marketTrade.ts, docs/market-data.md.
+    let marketTrade: (TradeAdjustResult & { tradeBefore: number; tradeAfter: number }) | null = null;
+    let tradeMarketNote: string | null = null;
+    if (!valuationUnavailable && values.privateSale > 0 && values.dealerTradeIn > 0 && Number(body.year) > 1900) {
+      const mt = marketTradeAdjustment({ age: Math.max(0, CURRENT_YEAR - Number(body.year)), fuel: body.fuelType ?? null, make: body.make, model: body.model }, MARKET_DATA);
+      const before = values.dealerTradeIn;
+      const after = mt.applied ? applyTradeFactor(before, mt.factor, rangeLow, values.privateSale) : before;
+      if (after !== before) values = { ...values, dealerTradeIn: after };
+      marketTrade = { ...mt, tradeBefore: before, tradeAfter: after };
+      tradeMarketNote = after !== before ? tradeMarketLabel(mt, MARKET_DATA) : null;
+    }
+
     // Build factorsUp/Down: prefer AI output, fall back to deterministic adjustments.
     const aiUp = (ai.factorsUp ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
     const aiDown = (ai.factorsDown ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
@@ -2177,7 +2193,10 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
         aiPrivateRaw: Number(ai.privateSaleValue) || null,
         shownPrivate: valuationUnavailable ? null : values.privateSale,
         pricedMiles, motOdometerDiscarded: odo.discarded,
+        marketTrade: marketTrade ? { factor: marketTrade.factor, pct: marketTrade.pct, before: marketTrade.tradeBefore, after: marketTrade.tradeAfter,
+          asOf: marketTrade.asOf, agePct: marketTrade.agePct, fuelPct: marketTrade.fuelPct, freshness: marketTrade.freshness, capped: marketTrade.capped, reasons: marketTrade.reasons } : null,
       },
+      ...(tradeMarketNote && marketTrade ? { tradeMarket: { note: tradeMarketNote, pct: marketTrade.pct, asOf: marketTrade.asOf } } : {}),
       ...(ownCompsShadow ? { ownCompsShadow } : {}),
       pmShadow,
       priceFactors: priceFactors ?? undefined,

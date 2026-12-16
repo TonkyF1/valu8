@@ -32,3 +32,6 @@ verify_jwt = false
 
 [functions.email-valuation]
 verify_jwt = false
+
+[functions.sale-report]
+verify_jwt = false

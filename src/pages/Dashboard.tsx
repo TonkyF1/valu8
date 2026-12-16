@@ -22,7 +22,7 @@ import { BILLING_ENABLED } from "@/lib/billing";
 import { motDue, buildMotIcs, downloadIcs, valueTrends } from "@/lib/retention";
 import { SITE_URL } from "@/lib/site";
 import { needsSaleFeedbackPrompt } from "@/lib/saleFeedback";
-import { HandCoins } from "lucide-react";
+import { SoldItNudge } from "@/components/SoldItNudge";
 import { AdvertFollowupCard } from "@/components/AdvertFollowupCard";
 import { CalendarPlus, AlertTriangle, TrendingDown, Minus } from "lucide-react";
 import { useWebMCP } from "use-webmcp-tool";
@@ -280,16 +280,7 @@ export default function Dashboard() {
               );
             })}
               {feedbackDue.length > 0 && (
-                <div className="rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/10 to-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center items-start gap-3 shadow-[0_0_40px_-12px_hsl(var(--primary)/0.45)]">
-                  <HandCoins className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden />
-                  <div className="flex-1 min-w-0 text-sm">
-                    <p className="font-medium">Sold your {vehicleTitle({ year: feedbackDue[0].year, make: feedbackDue[0].make, model: feedbackDue[0].model })}?</p>
-                    <p className="text-muted-foreground mt-0.5">If you've sold {feedbackDue.length > 1 ? "any of these cars" : "it"}, telling us the price takes a few seconds and helps us make our valuations more accurate. Totally optional. <Link to="/accuracy" className="text-primary underline underline-offset-2">See our accuracy results</Link>.</p>
-                  </div>
-                  <Button asChild size="sm" variant="hero" className="shrink-0 min-h-[44px] w-full sm:w-auto">
-                    <Link to={`/valuation/${feedbackDue[0].id}#sale-feedback`}>Sold it? Tell us what you got</Link>
-                  </Button>
-                </div>
+                <SoldItNudge valuationId={feedbackDue[0].id} model={feedbackDue[0].model || vehicleTitle({ year: feedbackDue[0].year, make: feedbackDue[0].make, model: feedbackDue[0].model })} />
               )}
           </section>
         )}
