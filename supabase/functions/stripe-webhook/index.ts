@@ -4,7 +4,6 @@
 // Syncs billing_customers and profiles.is_premium/plan via the service role.
 import { adminClient, json, premiumEnforced } from "../_shared/guard.ts";
 import { stripe, verifyStripeSignature } from "../_shared/stripe.ts";
-import { sendMetaPurchase } from "../_shared/metaCapi.ts";
 import { recordPurchaseEvents, wantsRetry, type PurchaseLogResult } from "../_shared/purchaseEvents.ts";
 
 const ACTIVE = new Set(["active", "trialing"]);
@@ -24,7 +23,7 @@ async function grantReport(obj: any, livemode: boolean): Promise<PurchaseLogResu
   // Only a checkout session Stripe reports as paid. "unpaid" (async method still pending) and
   // "no_payment_required" never unlock or count.
   if (!valuationId || obj.object !== "checkout.session" || obj.mode !== "payment" || obj.payment_status !== "paid") return null;
-  const { data: inserted, error } = await adminClient()!.from("report_purchases").upsert({
+  const { error } = await adminClient()!.from("report_purchases").upsert({
     valuation_id: valuationId,
     registration: obj.metadata?.reg ?? null,
     stripe_session_id: obj.id,
@@ -35,29 +34,17 @@ async function grantReport(obj: any, livemode: boolean): Promise<PurchaseLogResu
     customer_email: obj.customer_details?.email ?? null,
     status: "paid",
     livemode,
-  }, { onConflict: "stripe_session_id", ignoreDuplicates: true }).select("id");
+  }, { onConflict: "stripe_session_id", ignoreDuplicates: true });
   // The unlock failed to save: answer 500 so Stripe delivers again.
   if (error) throw error;
   // From here the report is unlocked. Every delivery runs the logging: the events are unique per payment, so a
-  // retry adds nothing and finishes a delivery whose logging failed. Only the first delivery (the one that
-  // inserted the purchase row) sends the consented Meta Purchase.
-  return await logPurchased(obj, livemode, !!inserted?.length);
+  // retry adds nothing and finishes a delivery whose logging failed.
+  return await logPurchased(obj, livemode);
 }
 
-/** Server-confirmed purchase events + consented Meta Purchase. Best effort: never fails the webhook. */
-async function logPurchased(obj: any, livemode: boolean, firstDelivery: boolean): Promise<PurchaseLogResult> {
-  let res: PurchaseLogResult = { funnel: "failed", site: "failed" };
-  try { res = await recordPurchaseEvents(adminClient()!, obj, livemode); } catch { /* keep "failed": never fail the webhook */ }
-  if (firstDelivery && obj.metadata?.meta_consent === "1" && livemode) try {
-    await sendMetaPurchase({
-      eventId: String(obj.id),
-      value: (Number(obj.amount_total) || 0) / 100,
-      currency: String(obj.currency || "gbp"),
-      email: obj.customer_details?.email ?? null,
-      sourceUrl: `https://valu8.uk/valuation/${obj.metadata?.valuation_id ?? ""}`,
-    });
-  } catch { /* advertising only: never fails the webhook */ }
-  return res;
+/** Server-confirmed purchase events. Best effort: never fails the webhook. */
+async function logPurchased(obj: any, livemode: boolean): Promise<PurchaseLogResult> {
+  try { return await recordPurchaseEvents(adminClient()!, obj, livemode); } catch { return { funnel: "failed", site: "failed" }; }
 }
 
 async function userForCustomer(customer: string): Promise<string | null> {

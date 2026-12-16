@@ -53,7 +53,7 @@ export function sellerTips(r: Pick<ValuationReport, "recommendations" | "strengt
 export type AdvertTexts = { short: string; medium: string; full: string };
 /** The advert text kept with a report (report.advert), or null when none has been written yet. */
 export function reportAdvert(r: unknown): AdvertTexts | null {
-  const a = (r as any)?.advert?.adverts;
+  const a = (r as { advert?: { adverts?: Record<string, unknown> | null } } | null | undefined)?.advert?.adverts;
   if (!a || typeof a !== "object") return null;
   const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const out = { short: t(a.short), medium: t(a.medium), full: t(a.full) };

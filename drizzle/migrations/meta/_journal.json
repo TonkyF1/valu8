@@ -92,6 +92,13 @@
       "when": 1797411600001,
       "tag": "0012_sold_it_incentive_apply",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797411601001,
+      "tag": "0013_paid_counts_from_server_confirmed_events",
+      "breakpoints": true
     }
   ]
 }

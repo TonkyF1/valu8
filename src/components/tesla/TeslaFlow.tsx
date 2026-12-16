@@ -35,6 +35,7 @@ import { bodyKeyFor, carImageSrc, type BodyKey } from "./carImage";
 import { renderFor } from "./modelRenders";
 import { mileageHint } from "@/lib/mileageHint";
 import { gradeArc, gradeFromReport, type CarGrade } from "@/lib/carGrade";
+import { PREFETCH_CHECKOUT_EVENT, prefetchCheckout, prefetchOnIntent, warmStripe } from "@/lib/checkoutPrefetch";
 import { PriceArc, RingLoader, RollingPrice, useEasedProgress } from "./parts";
 import { FitPrice } from "@/components/FitPrice";
 import { HistoryCheckButton, HISTORY_TITLE_BUYING } from "@/components/report/HistoryCheckButton";
@@ -513,12 +514,21 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
 
   const busyLookup = stage === "looking" || stage === "estimating";
   const hasCar = !!lookup && stage !== "idle" && stage !== "looking";
-  // Warm the checkout chunk (not Stripe.js itself) once a car is showing, so opening checkout is instant.
-  useEffect(() => { if (hasCar) void loadCheckout().catch(() => undefined); }, [hasCar]);
+  // Once a car is showing, warm the checkout chunk and Stripe.js, so opening checkout is quick (Stripe.js skipped for bots and QA traffic).
+  useEffect(() => { if (hasCar) { void loadCheckout().catch(() => undefined); warmStripe(); } }, [hasCar]);
   const fr = band && grade ? gradeArc(grade.index) : null;
   const name = lookup ? [lookup.year, titleCase(lookup.make), titleCase(lookup.model), variant && !(lookup.model ?? "").toLowerCase().includes(variant.toLowerCase()) ? (variant.toLowerCase().startsWith(`${(lookup.model ?? "").toLowerCase().split(" ")[0]} `) ? variant.slice((lookup.model ?? "").split(" ")[0].length).trim() : variant) : ""].filter(Boolean).join(" ") : "";
   const facts = lookup ? [lookup.engineCapacity ? `${lookup.engineCapacity.toLocaleString("en-GB")} cc` : "", titleCase(lookup.fuelType), titleCase(lookup.colour)].filter(Boolean).join(" · ") : "";
   const refined = stage === "refined";
+  // A priced result is on screen: load Stripe.js now, and create the checkout session when the offer is seen or an Unlock button is hovered / touched (checkoutPrefetch).
+  const pricedResult = refined && !!valuationId && !!band && !unavailable;
+  useEffect(() => {
+    if (!pricedResult || !valuationId) return;
+    warmStripe();
+    const ask = () => prefetchCheckout(valuationId);
+    window.addEventListener(PREFETCH_CHECKOUT_EVENT, ask);
+    return () => window.removeEventListener(PREFETCH_CHECKOUT_EVENT, ask);
+  }, [pricedResult, valuationId]);
   const milesNum = Number(mileage.replace(/[,\s]/g, ""));
   flowRef.current = { stage, valuationId, hasCar, canPay: !!band };
 
@@ -766,7 +776,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
                 </div>
               ))}
             </div>
-            <button type="button" className="t8-btn" style={{ marginTop: 16 }} data-testid="offer-button" onClick={() => { track("offer_click"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }}>{PREMIUM_CTA}</button>
+            <button type="button" className="t8-btn" style={{ marginTop: 16 }} data-testid="offer-button" onClick={() => { track("offer_click"); saveIntentFor(valuationId, getIntent()); setCheckoutOpen(true); }} {...prefetchOnIntent}>{PREMIUM_CTA}</button>
             <p className="bs-reass"><b>One-off payment.</b> {MONEY_BACK}</p>
             {/* Not ready to pay: keep the free valuation by email (opt-in, one email). */}
             <EmailValuationBox valuationId={valuationId} isGuest={!user} defaultEmail={user?.email || undefined} />

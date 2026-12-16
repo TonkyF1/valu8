@@ -73,7 +73,8 @@ describe("conv-1 checkout session reuse", () => {
   });
   it("client sends the previous session id, except on Try again", () => {
     const co = read("src/components/ReportCheckout.tsx");
-    expect(co).toContain("attempt === 0 ? rememberedCheckoutSession(valuationId, intent)");
+    expect(co).toContain("createCheckoutSession(valuationId, intent, attempt === 0)");
+    expect(read("src/lib/checkoutPrefetch.ts")).toContain("reuse ? rememberedCheckoutSession(valuationId, intent)");
     const fn = read("supabase/functions/create-checkout-session/index.ts");
     expect(fn).toContain("reusableSession(prev, valuationId, intent)");
     expect(fn.indexOf("alreadyPaid: true")).toBeLessThan(fn.indexOf("const reuseId"));
