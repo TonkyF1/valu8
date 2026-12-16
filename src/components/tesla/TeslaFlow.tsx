@@ -12,6 +12,7 @@ import { getUtm, track } from "@/lib/funnel";
 import { ev } from "@/lib/analytics";
 import { ValuationError, invokeFailKind, valuationErrorProps } from "@/lib/valuationError";
 import { inferPerformanceTrim, type TrimHint } from "@/lib/perfTrim";
+import { fuelLabel } from "@/lib/fuelLabel";
 import { functionErrorBody, getGuestToken, photoToDataUrl, rememberGuestValuation } from "@/lib/guest";
 import { PHOTO_SLOTS, fillEmptySlots, type PhotoSlotKey } from "@/lib/cars";
 import { normaliseReportPricing } from "@/lib/askingPrice";
@@ -518,7 +519,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
   useEffect(() => { if (hasCar) { void loadCheckout().catch(() => undefined); warmStripe(); } }, [hasCar]);
   const fr = band && grade ? gradeArc(grade.index) : null;
   const name = lookup ? [lookup.year, titleCase(lookup.make), titleCase(lookup.model), variant && !(lookup.model ?? "").toLowerCase().includes(variant.toLowerCase()) ? (variant.toLowerCase().startsWith(`${(lookup.model ?? "").toLowerCase().split(" ")[0]} `) ? variant.slice((lookup.model ?? "").split(" ")[0].length).trim() : variant) : ""].filter(Boolean).join(" ") : "";
-  const facts = lookup ? [lookup.engineCapacity ? `${lookup.engineCapacity.toLocaleString("en-GB")} cc` : "", titleCase(lookup.fuelType), titleCase(lookup.colour)].filter(Boolean).join(" · ") : "";
+  const facts = lookup ? [lookup.engineCapacity ? `${lookup.engineCapacity.toLocaleString("en-GB")} cc` : "", (fuelLabel(lookup.fuelType) ?? ""), titleCase(lookup.colour)].filter(Boolean).join(" · ") : "";
   const refined = stage === "refined";
   // A priced result is on screen: load Stripe.js now, and create the checkout session when the offer is seen or an Unlock button is hovered / touched (checkoutPrefetch).
   const pricedResult = refined && !!valuationId && !!band && !unavailable;
@@ -811,7 +812,7 @@ export function TeslaFlow({ onFlowChange }: { onFlowChange?: (active: boolean) =
             {guestLimit && <GuestLimit message={guestLimit} premium={premiumBusy && limitKind === "free"} />}
             <div className="t8-factgrid t8-stagger">
               {[["Make", titleCase(lookup.make)], ["Model", titleCase(lookup.model)], ["Year", String(lookup.year ?? "")],
-                ["Fuel", titleCase(lookup.fuelType)], ["Engine", lookup.engineCapacity ? `${lookup.engineCapacity.toLocaleString("en-GB")} cc` : "–"], ["Colour", titleCase(lookup.colour)]].map(([k, v]) => (
+                ["Fuel", (fuelLabel(lookup.fuelType) ?? "")], ["Engine", lookup.engineCapacity ? `${lookup.engineCapacity.toLocaleString("en-GB")} cc` : "–"], ["Colour", titleCase(lookup.colour)]].map(([k, v]) => (
                 <div key={k}><div className="t8-k">{k}</div><div className="t8-v">{v || "–"}</div></div>
               ))}
             </div>

@@ -3,6 +3,7 @@
 // which is the trader's own buying price.
 import type { TradeResult } from "@/lib/trade/api";
 import { fitFontSize } from "@/lib/pdfPremium";
+import { fuelLabel } from "@/lib/fuelLabel";
 import { drawPlate, loadPlateFont, registerPlateFont } from "@/lib/trade/platePdf";
 
 type RGB = [number, number, number];
@@ -15,7 +16,7 @@ export interface BuyerSheet { title: string; reg: string; facts: string; headlin
 /** The words on the sheet (tested): market value, range and dealer retail; the asking price if given. */
 export function buyerSheet(r: TradeResult, asking?: number | null, now = new Date()): BuyerSheet {
   const title = [r.year, r.make, r.model].filter(Boolean).join(" ").replace(/\s+/g, " ").trim() || fmtReg(r.registration);
-  const facts = [r.mileage ? r.mileage.toLocaleString("en-GB") + " miles" : null, r.fuelType ?? null].filter(Boolean).join(" · ");
+  const facts = [r.mileage ? r.mileage.toLocaleString("en-GB") + " miles" : null, fuelLabel(r.fuelType) ?? null].filter(Boolean).join(" · ");
   const range = r.privateLow && r.privateHigh && r.privateLow < r.privateHigh ? gbp(r.privateLow) + " to " + gbp(r.privateHigh) : gbp(r.privateSale);
   const ask = Number(asking) > 0 ? Math.round(Number(asking)) : null;
   let askingNote: string | null = null;
