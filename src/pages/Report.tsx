@@ -46,6 +46,7 @@ import { explainValuation } from "@/lib/valuationExplainer";
 import { HowWeValue } from "@/components/HowWeValue";
 import { SaleFeedbackCard } from "@/components/SaleFeedbackCard";
 import { ValuationFeedbackCard } from "@/components/ValuationFeedbackCard";
+import { ReportRatingCard } from "@/components/ReportRatingCard";
 import { PriceAlertOptIn } from "@/components/PriceAlertOptIn";
 import { track } from "@/lib/funnel";
 import { ev, evOnce } from "@/lib/analytics";
@@ -661,6 +662,12 @@ export default function Report() {
               {!isShared && (isGuest || (user && (v as any).user_id === user.id)) && !(v.report as any)?.valuationUnavailable && (
                 <SectionBoundary>
                   <SaleFeedbackCard valuationId={v.id} onSaved={() => setSoldReported(true)} />
+                </SectionBoundary>
+              )}
+              {/* Private "Was your report useful?" rating: bought reports only (the card checks that server-side), owner only. */}
+              {!isShared && reportPaid && paidVia === "purchase" && (isGuest || (user && (v as any).user_id === user.id)) && !(v.report as any)?.valuationUnavailable && (
+                <SectionBoundary>
+                  <ReportRatingCard valuationId={v.id} isGuest={isGuest} />
                 </SectionBoundary>
               )}
               <HistoryCheckButton registration={v.registration} placement={isShared ? "shared" : "report_premium"} title={reportIntent === "buying" ? HISTORY_TITLE_BUYING : undefined} />

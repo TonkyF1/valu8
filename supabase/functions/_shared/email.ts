@@ -42,15 +42,16 @@ async function verify(purpose: string, token: string): Promise<any | null> {
   try { return JSON.parse(fromB64url(body)); } catch { return null; }
 }
 
-export interface UnsubPayload { e: string; u?: string }
+/** s = scope: "reviews" only stops the review-ask email ("Don't ask me again"); no scope is a full unsubscribe. */
+export interface UnsubPayload { e: string; u?: string; s?: "reviews" }
 
 export async function makeUnsubToken(p: UnsubPayload): Promise<string> {
-  return sign("unsub", { e: p.e.toLowerCase(), u: p.u });
+  return sign("unsub", { e: p.e.toLowerCase(), u: p.u, ...(p.s ? { s: p.s } : {}) });
 }
 
 export async function readUnsubToken(token: string): Promise<UnsubPayload | null> {
   const p = await verify("unsub", token);
-  return typeof p?.e === "string" ? p : null;
+  return typeof p?.e === "string" ? { ...p, s: p.s === "reviews" ? "reviews" : undefined } : null;
 }
 
 // One-tap follow-up answers that need no price. k = kind, i = item id, a = answer, t = issued (ms).
