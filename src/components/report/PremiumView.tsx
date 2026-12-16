@@ -199,6 +199,7 @@ export function PremiumView(props: Props) {
               <div className="mt-2.5 flex justify-between text-xs text-[#B4B4B4]">
                 <span>Part-exchange {gbp(p.tradeIn)}</span><span>Dealer retail {gbp(p.retail)}</span>
               </div>
+              {r.tradeMarket?.note && <p className="mt-1.5 text-[11px] text-[#9A9A9A]" data-testid="premium-trade-market">{r.tradeMarket.note}</p>}
             </div>
 
             {motExpired && (
