@@ -15,6 +15,8 @@ cd "$(dirname "$0")/../.."
 REPO="$PWD"; SH="$REPO/supabase/functions/_shared"
 export WORK="${WORK:-$(mktemp -d)}"
 export MAX_PER_CELL="${MAX_PER_CELL:-4}"
+export PM_TE_MIN_TRIM="${PM_TE_MIN_TRIM:-3}"   # pm-1 trim buckets need >= 3 adverts (bundle size + noise)
+MAX_FUNCTIONS_BYTES="${MAX_FUNCTIONS_BYTES:-4400000}"   # Lovable/Supabase deploy limit is 4.5 MiB per function upload (all of supabase/functions)
 if [ -z "${MARKET_DIR:-}" ]; then
   export MARKET_DIR="$WORK/market"; node scripts/harvest/market_sync.mjs export --out="$MARKET_DIR"
 fi
@@ -56,8 +58,14 @@ if [ "$rc" != "0" ]; then echo "REJECTED: candidate is not better than the live 
 replay "$WORK/cut/_shared" "$CUT" 9999 "$WORK/cut_holdout_nobias.json" 1
 build full ""
 python3 scripts/accuracy/fit_bias.py "$WORK/cut_holdout_nobias.json" "$WORK/full/biasCalData.ts" "first seen $CUT to $(date -u +%F)"
+mkdir -p "$WORK/orig"; cp "$SH/ownCompsData.ts" "$SH/priceModelData.ts" "$SH/biasCalData.ts" "$SH/priceModel.parity.json" "$WORK/orig/"
 cp "$WORK/full/ownCompsData.ts" "$WORK/full/priceModelData.ts" "$WORK/full/biasCalData.ts" "$SH/"
 cp "$WORK/full/pm_parity.json" "$SH/priceModel.parity.json"
+FN_BYTES="$(du -sb "$REPO/supabase/functions" | cut -f1)"
+if [ "$FN_BYTES" -gt "$MAX_FUNCTIONS_BYTES" ]; then
+  cp "$WORK/orig/"* "$SH/"
+  echo "REJECTED: rebuilt data would make supabase/functions $FN_BYTES bytes (> $MAX_FUNCTIONS_BYTES; edge-function deploys would fail); nothing changed"; exit 0
+fi
 python3 - "$WORK/gate.json" "$CUT" "$LIVE_DATE" <<'PY'
 import json, sys, datetime
 g = json.load(open(sys.argv[1]))

@@ -58,7 +58,11 @@ def base_frame(d):
     return o
 class TargetEnc:
     """Hierarchical smoothed target encoding: make -> model -> trim, each shrunk to its parent (pseudo-count K)."""
-    def __init__(self, K=(20, 8, 5)): self.K = K
+    # min_trim (env PM_TE_MIN_TRIM, default 1 = keep all): trim buckets with fewer adverts are dropped (they fall back to the
+    # model level, n_trim=0). eng-6b uses 3: market_listings trims are mostly whole advert titles, and the 1-2 advert buckets
+    # (~75% of the table) are one seller's price and pushed the edge-function bundle past Supabase's size limit.
+    def __init__(self, K=(20, 8, 5), min_trim=None):
+        import os; self.K = K; self.min_trim = int(os.environ.get("PM_TE_MIN_TRIM", "1")) if min_trim is None else min_trim
     def fit(self, f, y):
         self.g = float(np.mean(y)); self.tab = {}
         df = pd.DataFrame({"make": f.make.values, "model": f.model.values, "trim": f.trim.values, "y": np.asarray(y)})
@@ -66,6 +70,7 @@ class TargetEnc:
             s = df.groupby(lvl).y.agg(["sum", "count"]); t = {}
             for key, (sm, n) in s.iterrows():
                 p = self.g if parent is None else self.tab[parent].get(key.rsplit("|", 1)[0] if lvl != "model" else key.split("|")[0], (self.g, 0))[0]
+                if lvl == "trim" and n < self.min_trim: continue
                 t[key] = ((sm + K * p) / (n + K), int(n))
             self.tab[lvl] = t
         return self
