@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { reportEntitlement } from "../_shared/entitlement.ts";
 import { reportForViewer } from "../_shared/sharedReport.ts";
+import { guard } from "../_shared/guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,6 +34,10 @@ export function lockedReport(raw: unknown) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  // Public share links: a per-IP cap and the scraper user-agent filter, so ids can't be walked in bulk.
+  const g = await guard(req, { feature: "shared", ipPerHour: 120, guestIpPerDay: 600 });
+  if (g.response) return g.response;
 
   try {
     const url = new URL(req.url);

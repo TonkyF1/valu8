@@ -5,7 +5,7 @@ Deno.test("guestCap: per-token 3, shared-IP ceiling 15 (60 with Turnstile), gues
   const env = (o: Record<string, string>) => (k: string) => o[k];
   assertEquals(guestCaps(env({})).token, 3);
   assertEquals(guestCaps(env({})).ip, 15);
-  assertEquals(guestCaps(env({ TURNSTILE_SECRET_KEY: "x" })).ip, 60);
+  assertEquals(guestCaps(env({ TURNSTILE_SECRET_KEY: "x", TURNSTILE_MODE: "guests" })).ip, 60);
   assertEquals(turnstileRequired(env({ TURNSTILE_SECRET_KEY: "x" }), true), false);
-  assertEquals(turnstileRequired(env({ TURNSTILE_SECRET_KEY: "x" }), false), true);
+  assertEquals(turnstileRequired(env({ TURNSTILE_SECRET_KEY: "x", TURNSTILE_MODE: "guests" }), false), true);
 });
