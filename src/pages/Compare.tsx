@@ -1,6 +1,7 @@
 import { useSeo } from "@/lib/seo";
 import { headlinePrivateText } from "../../supabase/functions/_shared/cheapRange";
 import { normaliseReportPricing } from "@/lib/askingPrice";
+import { fuelLabel } from "@/lib/fuelLabel";
 import { getRouteMeta } from "@/data/routeMeta";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -34,7 +35,7 @@ export function facts(v: Row, entitled = false) {
     ["Condition", r.conditionScore != null && hasPhotos(v.photo_urls) ? `${r.conditionScore}/10 (${r.conditionLabel})` : "Add photos to score"],
     ["Year", String(v.year)],
     ["Mileage", `${v.mileage.toLocaleString("en-GB")} mi`],
-    ["Fuel", veh.fuelType ?? "—"],
+    ["Fuel", fuelLabel(veh.fuelType) ?? "—"],
     ["Tax (est.)", ved.annual != null ? `${gbp(ved.annual)}/yr${ved.supplementPossible ? " (+£440 if list price was over £40k)" : ""}` : "—"],
     ["ULEZ (est.)", ulez.status === "likely_compliant" ? "Likely compliant" : ulez.status === "likely_non_compliant" ? "Likely non-compliant" : "Check"],
     ["Current MOT advisories", String(adv.length)],

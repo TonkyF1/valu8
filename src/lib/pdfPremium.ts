@@ -3,6 +3,7 @@ import { buildPdfFilename } from "@/lib/pdf";
 import type { Intent } from "@/lib/intent";
 import { askingFor } from "@/lib/intent";
 import { normaliseReportPricing, displayPrivateRange } from "@/lib/askingPrice";
+import { fuelLabel } from "@/lib/fuelLabel";
 import { buyerGuide, compareAsking, diffLine, VERDICT_COPY, buyerChecks } from "@/lib/buyerGuide";
 import { reportRef, sellerPlan, sellerTips, type AdvertTexts } from "@/lib/premiumPlan";
 import { ADVERTS_ARE_ASKING } from "@/components/tesla/premium";
@@ -88,7 +89,7 @@ export async function downloadPremiumPdf(v: VehicleInfo, r: ValuationReport, opt
   let y = 98;
   font("bold", 18); doc.text(`${v.year} ${v.make} ${v.model}`.replace(/\s+/g, " ").trim(), m, y);
   if (v.registration) { doc.setFillColor(255, 213, 0); doc.roundedRect(W - m - 104, y - 17, 104, 24, 3, 3, "F"); font("bold", 13); doc.text(v.registration.toUpperCase(), W - m - 52, y, { align: "center" }); }
-  const facts = [`${v.mileage.toLocaleString("en-GB")} miles`, r.vehicle?.fuelType, r.vehicle?.engineCapacity ? `${r.vehicle.engineCapacity.toLocaleString("en-GB")} cc` : null, r.vehicle?.firstRegistered ? `First registered ${ukDate(r.vehicle.firstRegistered)}` : null].filter(Boolean).join(" · ");
+  const facts = [`${v.mileage.toLocaleString("en-GB")} miles`, fuelLabel(r.vehicle?.fuelType), r.vehicle?.engineCapacity ? `${r.vehicle.engineCapacity.toLocaleString("en-GB")} cc` : null, r.vehicle?.firstRegistered ? `First registered ${ukDate(r.vehicle.firstRegistered)}` : null].filter(Boolean).join(" · ");
   font("normal", 9.5, MUTED); doc.text(facts, m, y + 18);
   y += 40;
 

@@ -1,5 +1,6 @@
 import "@/styles/plate.css";
 import { mileageHint } from "@/lib/mileageHint";
+import { fuelLabel } from "@/lib/fuelLabel";
 import { useEffect, useRef, useState } from "react";
 import { isFoundVehicle, isPlausibleUkReg, normaliseReg } from "@/lib/registration";
 import { Turnstile, turnstileEnabled, turnstileHeaders } from "@/components/Turnstile";
@@ -583,7 +584,7 @@ export default function NewValuation() {
               {!editing ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                   <SummaryItem label="Year" value={year || "—"} />
-                  <SummaryItem label="Fuel" value={lookup?.fuelType || "—"} />
+                  <SummaryItem label="Fuel" value={fuelLabel(lookup?.fuelType) || "—"} />
                   <SummaryItem label="Colour" value={lookup?.colour || "—"} />
                   <SummaryItem
                     label="MOT"
