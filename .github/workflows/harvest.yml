@@ -1,7 +1,7 @@
 name: Harvest listings
 
 # Fresh-listings harvest into public.market_listings. Every 4 hours (a ~20 minute polite run each time, 8-13 s between requests,
-# robots.txt-checked; see scripts/harvest/collect_fresh.mjs). Weekly (Sunday) rebuild of ownCompsData.ts gated on held-out error.
+# robots.txt-checked; see scripts/harvest/collect_fresh.mjs). Weekly (Sunday) engine rebuild from market_listings, gated on a held-out backtest.
 # History: the old daily job crawled gumtree.com/search?... (disallowed by robots.txt, bot-challenged after ~10 pages) and printed
 # "supabase ... skipped" because the repo secrets were never set, so market_listings was not fed from here and the run stayed green.
 # Now a missing secret, a failed write or a stale table FAILS the run (GitHub emails the repo owner on a failed scheduled run).
@@ -87,22 +87,34 @@ jobs:
       - run: node scripts/harvest/market_sync.mjs backfill --since="${{ inputs.since }}"
 
   rebuild:
+    # Weekly engine rebuild from the full market_listings harvest (scripts/owncomps/rebuild.sh): own-comps + pm-1 + bc-1 bias table,
+    # gated on a time-held-out backtest vs the live engine. History: until 2026-12-16 this job rebuilt from data/listings in the repo
+    # (13-16k rows) and the "never shrink below 90% of the live 39,517 rows" guard rejected it every Sunday, so the engine data
+    # stayed frozen at 2026-10-28 while the run stayed green.
     if: github.event_name == 'workflow_dispatch' && (inputs.job == 'rebuild' || inputs.job == 'both') || github.event.schedule == '30 4 * * 0'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      HARVEST_INGEST_TOKEN: ${{ secrets.HARVEST_INGEST_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pandas numpy
+      - run: pip install pandas numpy lightgbm
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - name: Rebuild + held-out gate
         id: rb
         run: |
+          set -o pipefail
           bash scripts/owncomps/rebuild.sh | tee /tmp/rebuild.log
+          if grep -q '^REJECTED' /tmp/rebuild.log; then echo "::warning::Engine rebuild rejected by the held-out gate (engine data unchanged)"; fi
       - name: Tests
         run: deno test -A --node-modules-dir=none supabase/functions/_shared/
       - name: Commit if accepted
@@ -110,7 +122,9 @@ jobs:
           if grep -q '^ACCEPTED' /tmp/rebuild.log; then
             git config user.name "valu8-harvest-bot"
             git config user.email "actions@users.noreply.github.com"
-            git add supabase/functions/_shared/ownCompsData.ts scripts/owncomps/last_eval.json
-            git diff --cached --quiet || git commit -m "own-comps: weekly data rebuild (held-out median not worse)"
+            git add supabase/functions/_shared/ownCompsData.ts supabase/functions/_shared/priceModelData.ts supabase/functions/_shared/biasCalData.ts \
+              supabase/functions/_shared/priceModel.parity.json scripts/accuracy/last_eval.json scripts/accuracy/history.jsonl
+            git diff --cached --quiet || git commit -m "engine: weekly rebuild from market_listings (held-out gate passed)"
             git pull --rebase && git push
+            echo "::notice::Engine data committed. Edge functions read it only after the next edge-function deploy."
           fi

@@ -2,6 +2,8 @@
 // Writes harvested listings into public.market_listings and checks that the table is still fresh.
 //   node scripts/harvest/market_sync.mjs check                       fail (exit 1) if secrets are missing or the table is stale
 //   node scripts/harvest/market_sync.mjs backfill --since=YYYY-MM-DD  one-off: push repo-master rows seen since a date
+//   node scripts/harvest/market_sync.mjs export --out=DIR            read every market_listings row (harvest-ingest "export", read-only)
+//                                                                    into DIR/m_NNNN.json pages for scripts/owncomps/rebuild.sh
 // Env: SUPABASE_URL plus EITHER HARVEST_INGEST_TOKEN (preferred: posts to the harvest-ingest edge function, which writes with the
 //      service role inside Supabase, so no service key is needed here) OR SUPABASE_SERVICE_ROLE_KEY (direct REST fallback).
 //      MAX_STALE_DAYS (default 3).
@@ -98,6 +100,25 @@ export async function checkFreshness({ env = process.env, fetchFn = fetch, today
   return { last, age };
 }
 
+/** Read the whole table through harvest-ingest's read-only export action into JSON pages. Returns the row count. */
+export async function exportMarketListings(outDir, { env = process.env, fetchFn = fetch, limit = 1000 } = {}) {
+  const c = creds(env);
+  if (!c.ingest) throw new Error("export needs HARVEST_INGEST_TOKEN (harvest-ingest export action)");
+  const fs = await import("node:fs");
+  fs.mkdirSync(outDir, { recursive: true });
+  let after = "", total = 0, page = 0;
+  for (;;) {
+    const res = await ingest(fetchFn, c, { action: "export", after, limit }, { waitMs: env.INGEST_RETRY_MS === undefined ? 3000 : +env.INGEST_RETRY_MS });
+    const rows = Array.isArray(res.rows) ? res.rows : [];
+    if (rows.length) fs.writeFileSync(path.join(outDir, `m_${String(page++).padStart(4, "0")}.json`), JSON.stringify(rows));
+    total += rows.length;
+    if (!res.next) break;
+    after = res.next;
+  }
+  if (total < 1000) throw new Error(`export returned only ${total} rows`);
+  return total;
+}
+
 async function cli() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "check") { const f = await checkFreshness(); console.log(`market_listings fresh: newest last_seen ${f.last} (${f.age}d old)`); return; }
@@ -110,6 +131,12 @@ async function cli() {
     console.log("backfill: pushed", await syncMarketListings(rows));
     return;
   }
-  throw new Error("usage: market_sync.mjs check | backfill --since=YYYY-MM-DD");
+  if (cmd === "export") {
+    const out = (args.find((a) => a.startsWith("--out=")) ?? "").slice(6) || args[args.indexOf("--out") + 1];
+    if (!out) throw new Error("usage: export --out=DIR");
+    console.log("export: rows", await exportMarketListings(out));
+    return;
+  }
+  throw new Error("usage: market_sync.mjs check | backfill --since=YYYY-MM-DD | export --out=DIR");
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) cli().catch((e) => { console.error("ERROR:", e.message); process.exit(1); });
