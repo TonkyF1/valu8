@@ -53,3 +53,4 @@
 {"date":"2026-12-13","seen":{"gumtree":245},"new":{"gumtree":60},"total":16449,"active":1281,"delisted":15168}
 {"date":"2026-12-14","seen":{"gumtree":245},"new":{"gumtree":81},"total":16530,"active":1289,"delisted":15241}
 {"date":"2026-12-15","seen":{"gumtree":239},"new":{"gumtree":72},"total":16602,"active":1278,"delisted":15324}
+{"date":"2026-12-16","run":"fresh","fetches":102,"seen":{"gumtree":2254},"new":{"gumtree":2205},"synced":2254,"total":18807,"active":3448,"delisted":15359,"exit":0}
