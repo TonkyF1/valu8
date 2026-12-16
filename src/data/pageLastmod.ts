@@ -5,7 +5,7 @@
 // Node-safe: imported by scripts/sitemap.ts at build time. src/test/sitemapLastmod.test.ts keeps it complete.
 
 export const PAGE_LASTMOD: Record<string, string> = {
-  "/": "2026-11-21", // prerendered intro no longer repeats the removed hero tagline
+  "/": "2026-12-16", // sample valuation, live advert figures, trust points and make links added
   "/check": "2026-11-17", // guest limit copy
   "/pricing": "2026-12-15", // Premium Report: buyer and seller lists, refund and asking-price wording
   "/how-it-works": "2026-11-20", // new page (Tony approved the sitemap URL 20 Nov)

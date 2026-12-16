@@ -2,6 +2,7 @@ import { embedInfoBodyHtml } from "./embedContent";
 import { escapeHtml } from "../../scripts/routeHtml";
 import { popularModelsHtml } from "./popularModels";
 import { HOME_FAQS, SITE_FAQS, faqPageJsonLd, type SiteFaq } from "./siteFaqs";
+import { homeHookMakesHtml, homeHookSampleHtml, homeHookTrustHtml } from "./homeHook";
 
 /** Render non-interactive page copy into the build-time HTML root. React replaces it on mount. */
 function page(title: string, intro: string, sections: [string, string][]): string {
@@ -119,7 +120,9 @@ export function staticPageBodyHtml(path: string): string | undefined {
     ]).replace(/<\/main>$/, `<section><h2>Questions</h2>${faqItems(HOME_FAQS)}<p><a href="/faq">More questions</a></p></section>`
       + '<section><h2>More about Valu8</h2><p><a href="/example-report">See an example report</a> · <a href="/how-it-works">How Valu8 works</a> · <a href="/guides">Guides</a></p></section>'
       + `<section><h2>Popular car valuations</h2><p>Explore <a href="/value">typical UK asking prices by make and model</a> or read our <a href="/guides">UK car valuation, buying and selling guides</a>.</p></section>`
-      + popularModelsHtml() + "</main>");
+      + homeHookMakesHtml() + popularModelsHtml() + "</main>")
+      // Sample valuation and live figures sit straight under the hero, in the same order as the React page.
+      .replace("</header>", () => "</header>" + homeHookSampleHtml() + homeHookTrustHtml());
   }
   const simple: Record<string, [string, string, [string, string][]]> = {
     "/valuation/new": ["Find out what your car is worth", "Enter your UK registration to start a free private-sale valuation.", [["Start with your registration", "We look up the vehicle record and MOT history, then you can confirm details, mileage, service history and photos. <a href=\"/value\">Browse car values by model</a>."], ["Free valuation", "Essentials valuations are free, with a daily limit for guests. An optional Premium Report is available for a one-off £2.99. Valuation figures are estimates, not guaranteed offers."]]],

@@ -13,6 +13,7 @@ import { TeslaFlow } from "@/components/tesla/TeslaFlow";
 import { getRouteMeta } from "@/data/routeMeta";
 import { Faq, FAQS, FreeVsPremium, HowItWorks } from "@/components/home/BuyerSellerSections";
 import { HistoryCheckButton } from "@/components/report/HistoryCheckButton";
+import { MakeLinks, SampleValuation, WhyTrust, useReveal } from "@/components/home/HomeHook";
 
 const HOME_FAQS = FAQS.slice(0, 4);
 
@@ -30,6 +31,7 @@ export default function Landing() {
   // Once a car is on screen (details form or result) the homepage marketing steps aside: the flow carries one clean upsell.
   const [inFlow, setInFlow] = useState(false);
   useSeo(getRouteMeta("/"));
+  useReveal(!inFlow);
   // Brand identity for Google (the build-time home HTML only carries the FAQ data). Same ids on every visit, so no duplicates.
   useEffect(() => {
     const offs = [
@@ -57,6 +59,10 @@ export default function Landing() {
 
         {!inFlow && (<>
         <div className="bs">
+          <SampleValuation />
+          <div className="bs-rule" />
+          <WhyTrust />
+          <div className="bs-rule" />
           <FreeVsPremium />
           <div className="bs-rule" />
           <HowItWorks />
@@ -94,6 +100,8 @@ export default function Landing() {
             <Link to="/guides" className="text-primary hover:underline">Guides</Link>
           </nav>
         </div>
+
+        <MakeLinks />
 
         <section className="container max-w-3xl pb-8 pt-2" aria-labelledby="models-h">
           <h2 id="models-h" className="text-base font-semibold text-center mb-4">{POPULAR_MODELS_H2}</h2>
