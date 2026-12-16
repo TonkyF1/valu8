@@ -898,6 +898,288 @@ export type Database = {
         }
         Relationships: []
       }
+      trade_accounts: {
+        Row: {
+          cancel_at_period_end: boolean
+          current_period_end: string | null
+          data_agreement_at: string | null
+          joined_at: string
+          price_id: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          subscription_status: string | null
+          trial_end: string | null
+          trial_used: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_at_period_end?: boolean
+          current_period_end?: string | null
+          data_agreement_at?: string | null
+          joined_at?: string
+          price_id?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string | null
+          trial_end?: string | null
+          trial_used?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean
+          current_period_end?: string | null
+          data_agreement_at?: string | null
+          joined_at?: string
+          price_id?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string | null
+          trial_end?: string | null
+          trial_used?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_credits: {
+        Row: {
+          applied_to: string
+          created_at: string
+          ends_at: string | null
+          id: string
+          month: string
+          reason: string
+          starts_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_to: string
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          month: string
+          reason: string
+          starts_at?: string | null
+          user_id: string
+        }
+        Update: {
+          applied_to?: string
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          month?: string
+          reason?: string
+          starts_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_deals: {
+        Row: {
+          batch_id: string
+          bought_from: string
+          buyer_fees: number | null
+          condition_note: string | null
+          date_bought: string
+          date_sold: string
+          id: string
+          mileage_bought: number
+          mileage_sold: number
+          prep_costs: number | null
+          price_paid: number
+          price_sold: number
+          proof_deleted_at: string | null
+          proof_file: string | null
+          proof_path: string | null
+          registration: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sold_via: string
+          status: string
+          submitted_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          bought_from: string
+          buyer_fees?: number | null
+          condition_note?: string | null
+          date_bought: string
+          date_sold: string
+          id?: string
+          mileage_bought: number
+          mileage_sold: number
+          prep_costs?: number | null
+          price_paid: number
+          price_sold: number
+          proof_deleted_at?: string | null
+          proof_file?: string | null
+          proof_path?: string | null
+          registration: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sold_via: string
+          status?: string
+          submitted_at?: string
+          user_id?: string
+        }
+        Update: {
+          batch_id?: string
+          bought_from?: string
+          buyer_fees?: number | null
+          condition_note?: string | null
+          date_bought?: string
+          date_sold?: string
+          id?: string
+          mileage_bought?: number
+          mileage_sold?: number
+          prep_costs?: number | null
+          price_paid?: number
+          price_sold?: number
+          proof_deleted_at?: string | null
+          proof_file?: string | null
+          proof_path?: string | null
+          registration?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sold_via?: string
+          status?: string
+          submitted_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_passes: {
+        Row: {
+          amount_total: number | null
+          created_at: string
+          currency: string | null
+          ends_at: string
+          id: string
+          livemode: boolean
+          starts_at: string
+          stripe_session_id: string
+          user_id: string
+          valuations_limit: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount_total?: number | null
+          created_at?: string
+          currency?: string | null
+          ends_at: string
+          id?: string
+          livemode?: boolean
+          starts_at: string
+          stripe_session_id: string
+          user_id: string
+          valuations_limit?: number
+        }
+        Update: {
+          amount_total?: number | null
+          created_at?: string
+          currency?: string | null
+          ends_at?: string
+          id?: string
+          livemode?: boolean
+          starts_at?: string
+          stripe_session_id?: string
+          user_id?: string
+          valuations_limit?: number
+        }
+        Relationships: []
+      }
+      trade_usage: {
+        Row: {
+          created_at: string
+          id: number
+          registration: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          registration?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          registration?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_watchlist: {
+        Row: {
+          checked_at: string | null
+          created_at: string
+          dealer_retail: number | null
+          id: string
+          label: string | null
+          mileage: number | null
+          note: string | null
+          prev_checked_at: string | null
+          prev_dealer_retail: number | null
+          prev_private_value: number | null
+          prev_trade_value: number | null
+          private_high: number | null
+          private_low: number | null
+          private_value: number | null
+          registration: string
+          trade_value: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string | null
+          created_at?: string
+          dealer_retail?: number | null
+          id?: string
+          label?: string | null
+          mileage?: number | null
+          note?: string | null
+          prev_checked_at?: string | null
+          prev_dealer_retail?: number | null
+          prev_private_value?: number | null
+          prev_trade_value?: number | null
+          private_high?: number | null
+          private_low?: number | null
+          private_value?: number | null
+          registration: string
+          trade_value?: number | null
+          user_id?: string
+        }
+        Update: {
+          checked_at?: string | null
+          created_at?: string
+          dealer_retail?: number | null
+          id?: string
+          label?: string | null
+          mileage?: number | null
+          note?: string | null
+          prev_checked_at?: string | null
+          prev_dealer_retail?: number | null
+          prev_private_value?: number | null
+          prev_trade_value?: number | null
+          private_high?: number | null
+          private_low?: number | null
+          private_value?: number | null
+          registration?: string
+          trade_value?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
