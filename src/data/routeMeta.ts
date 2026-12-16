@@ -38,6 +38,8 @@ export const STATIC_ROUTES: RouteMeta[] = [
   { path: "/terms", title: "Terms of Service — Valu8", description: "The terms for using Valu8 car valuations.", priority: "0.3", inSitemap: true },
   { path: "/disclaimers", title: "Disclaimers & Data Sources — Valu8", description: "What a Valu8 report is and is not: data sources, AI use and limitations.", priority: "0.3", inSitemap: true },
   { path: "/embed-info", title: "Free car valuation box for your website | Valu8", description: "Add a free \"What's my car worth?\" number plate box to your garage, blog or car club site. One line of code, no fee, no sign-up.", priority: "0.5", inSitemap: true },
+  // Valu8 Trade landing page for UK dealers and traders (PR #42; made indexable 16 Dec 2026). Its signed-in app stays noindex below.
+  { path: "/trade", title: "Trade Car Valuation for UK Dealers: 50 Regs at Once | Valu8", description: "Bulk trade car valuations for UK dealers: up to 50 regs at once with private, dealer and trade figures from live adverts. £29 a month or a £6.99 day pass.", priority: "0.7", inSitemap: true },
   { path: "/auth", title: "Sign in — Valu8", description: "Sign in or create a free Valu8 account to save your car valuations.", noindex: true, inSitemap: false },
   { path: "/.lovable/oauth/consent", title: "Connect an app — Valu8", description: "Review and approve a secure connection to your Valu8 account.", noindex: true, inSitemap: false },
   { path: "/reset-password", title: "Reset password — Valu8", description: "Set a new password for your Valu8 account using your password reset link.", noindex: true, inSitemap: false },
@@ -46,6 +48,8 @@ export const STATIC_ROUTES: RouteMeta[] = [
   { path: "/compare", title: "Compare cars — Valu8", description: "Compare two of your saved Valu8 car valuations side by side.", noindex: true, inSitemap: false },
   { path: "/bot", title: "Valu8Bot — Valu8", description: "What Valu8Bot is, how it re-checks advert links politely, and how to opt out.", noindex: true, inSitemap: false },
   { path: "/admin", title: "Admin — Valu8", description: "Valu8 administration and service statistics for authorised administrators.", noindex: true, inSitemap: false },
+  { path: "/trade/app", title: "Valu8 Trade | Valu8", description: "Your Valu8 Trade desk.", noindex: true, inSitemap: false },
+  { path: "/trade/admin", title: "Trade deals | Valu8 admin", description: "Data-swap review.", noindex: true, inSitemap: false },
   { path: "/check-an-advert", title: "Used car advert price check | Valu8", description: "Check whether a UK used car advert's asking price is fair with Valu8's free advert price checker.", noindex: true, inSitemap: false, canonicalPath: "/check" },
   { path: "/buyer", title: "Used car price check for buyers | Valu8", description: "Buying a used car? Check whether the advert's asking price is fair with Valu8's free advert price checker.", noindex: true, inSitemap: false, canonicalPath: "/check" },
   { path: "/unsubscribe", title: "Unsubscribe — Valu8", description: "Stop Valu8 emails with one click. No sign-in needed.", noindex: true, inSitemap: false },

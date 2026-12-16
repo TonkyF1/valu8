@@ -7,13 +7,12 @@ import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSeo } from "@/lib/seo";
+import { getRouteMeta } from "@/data/routeMeta";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { tradeCheckout, tradeConfig, TradeError, type TradeConfig } from "@/lib/trade/api";
 import { DAY_PASS_VALUATIONS, DEALS_PER_CREDIT, MAX_BATCH, MAX_SWAP_CREDITS, MONTHLY_FAIR_USE, PROOF_RETENTION_DAYS } from "../../supabase/functions/_shared/tradePlan";
 
-// Route metadata for /trade belongs in routeMeta.ts (Valu8 Marketing). Until it's added there, this page sets its
-// own title and stays out of search (noindex), so nothing changes in the sitemap.
-const SEO = { title: "Valu8 Trade: bulk car valuations for UK traders | Valu8", description: "Value up to 50 cars at once with private, dealer and trade figures from live UK adverts. £29 a month or a £6.99 day pass.", path: "/trade", noindex: true };
+// Title, description and canonical come from routeMeta.ts (Valu8 Marketing), so the prerendered HTML and the app match.
 
 const FEATURES = [
   { icon: TableProperties, title: "Fifty regs, one table", text: "Paste up to " + MAX_BATCH + " registrations or upload a CSV. Get private, dealer and trade figures side by side, then export to CSV." },
@@ -52,7 +51,7 @@ function Price({ amount, unit }: { amount: string; unit: string }) {
 }
 
 export default function Trade() {
-  useSeo(SEO);
+  useSeo(getRouteMeta("/trade"));
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
