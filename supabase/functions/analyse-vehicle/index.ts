@@ -1680,7 +1680,7 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
           ctx: { year: body.year, currentYear: CURRENT_YEAR, pmNModel: preAi.pm.private.n_model ?? null, ocConfidence: ownForCap.confidenceScore ?? null,
             ocLevel: ownForCap.level ?? null, perf: !!ownForCap.perf, pmDealer: preAi.pm.dealer.price * preAi.motAdj.factor, ocDealer: ownForCap.dealerPrice ?? null },
           motFactor: preAi.motAdj.factor,
-          vehicle: { make: body.make, model: body.model },
+          vehicle: { make: body.make, model: body.model, mileage: pricedMiles },
         });
         const engDbg: Record<string, unknown> | null = e ? { version: e.version, private: e.private, low: e.low, high: e.high, retail: e.retail, confident: e.confident, reason: e.reason, aiPrivate: values.privateSale, shown: false } : null;
         debugInfo.engine = engDbg;

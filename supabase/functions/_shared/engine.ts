@@ -10,6 +10,7 @@
 import { ensemble, type EnsembleCtx, type EnsembleResult } from "./ensemble.ts";
 import { retailCapMultiplier } from "./coherentPricing.ts";
 import { ageCalib } from "./ageCurve.ts";
+import { biasOffset } from "./biasCal.ts";
 
 export const ENS3 = { VERSION: "ens-3", CONFIDENT_LEVELS: ["model", "family"], CLASSIC_AGE: 25, RETAIL_FLOOR: 1.08 } as const;
 export interface EngineIn {
@@ -22,7 +23,9 @@ export interface EngineIn {
   // text-proxy priors in motSignals.ts. Omitted = 1 (fair-price, harness).
   motFactor?: number;
   // ac-1 age x seller calibration keys (ageCurve.ts); make/model optional (omitted = age-only calibration).
-  vehicle?: { make?: string | null; model?: string | null };
+  vehicle?: { make?: string | null; model?: string | null; mileage?: number | null };
+  // bc-1 weekly bias correction (biasCal.ts) is applied unless noBias (used only by the fitting harness).
+  noBias?: boolean;
 }
 export interface EngineOut { version: string; private: number; low: number; high: number; retail: number; confident: boolean; reason: string; ens: EnsembleResult }
 const r50 = (x: number) => Math.round(x / 50) * 50;
@@ -39,9 +42,20 @@ export function engineValue(x: EngineIn): EngineOut | null {
   R = Math.min(Math.max(R, P0 * ENS3.RETAIL_FLOOR), P0 * retailCapMultiplier(P0));
   // ac-1: calibrate both legs for age (and older-car model) bias measured on post-snapshot adverts.
   const ac = ageCalib(age, x.vehicle?.make, x.vehicle?.model);
-  const fp = Math.exp(ac.priv), fr = Math.exp(ac.retail);
-  const P = r50(P0 * fp);
-  R = Math.max(R * fr, P * ENS3.RETAIL_FLOOR);
+  const fp0 = Math.exp(ac.priv), fr = Math.exp(ac.retail);
+  const P1 = r50(P0 * fp0), R1 = Math.max(R * fr, P1 * ENS3.RETAIL_FLOOR);
+  // bc-1: weekly bias correction per leg on the calibrated figures (biasCal.ts; fitted on these same figures with noBias).
+  const miles = x.vehicle?.mileage ?? null;
+  // Keyed on the figures before the MOT-history factor, so MOT signals still move the price by their full factor.
+  const bp = x.noBias ? 0 : biasOffset("private", P1 / f, age, miles), br = x.noBias ? 0 : biasOffset("dealer", R1 / f, age, miles);
+  const Rb = R1 * Math.exp(br);
+  // An upward private correction may not lift private above retail / floor: otherwise the retail >= private x 1.08 rule
+  // drags the dealer figure up with it (measured: dealer error 11.4% -> 11.9%); with the cap 11.4% -> 11.3%.
+  let Pb = P0 * fp0 * Math.exp(bp);
+  if (bp > 0) Pb = Math.min(Pb, Math.max(P1, Rb / ENS3.RETAIL_FLOOR));
+  const fp = Pb / P0;
+  const P = r50(Pb);
+  R = Math.max(Rb, P * ENS3.RETAIL_FLOOR);
   const level = x.ctx.ocLevel ?? "";
   let reason = "ok";
   if (!x.ownComps || x.ownComps.unavailable) reason = "no own-comps";

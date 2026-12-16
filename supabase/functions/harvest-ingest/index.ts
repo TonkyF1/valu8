@@ -1,6 +1,8 @@
 // Valu8 - harvest ingest (called by the scheduled GitHub Actions harvest; no Supabase service key ever leaves Supabase).
 //   POST { action: "upsert", rows: [...] }   (max 500 rows) -> { received, accepted, rejected }
 //   POST { action: "freshness", count?: true }                -> { newest_last_seen, total (only when count is true) }
+//   POST { action: "export", after?: id, limit?: <=1000 }      -> { rows, next }  READ-ONLY page of adverts (id order) for the weekly
+//        engine rebuild (scripts/owncomps/rebuild.sh): pricing fields + body/engine_cc + first-seen date. No URL, location or text.
 // Auth: header x-harvest-token must match the harvest token (constant-time compare against the HARVEST_INGEST_TOKEN secret and/or the
 // stored SHA-256), else 401. POST only.
 // Writes (service role, inside the function) follow market_sync.mjs exactly, in two passes so history is never reset:
@@ -33,6 +35,19 @@ Deno.serve(async (req) => {
     let total: number | null = null;
     if (body.count === true) { const c = await db.from("market_listings").select("id", { count: "exact", head: true }); total = c.count ?? null; }
     return out({ newest_last_seen: data?.[0]?.last_seen ?? null, total });
+  }
+
+  if (body?.action === "export") {
+    const limit = Math.max(1, Math.min(1000, Number(body.limit) || 1000));
+    const after = typeof body.after === "string" ? body.after.slice(0, 60) : "";
+    let q = db.from("market_listings").select("id,source,make,model,variant,year,mileage,fuel,gearbox,seller,price,flags,created_at,last_seen").order("id", { ascending: true }).limit(limit);
+    if (after) q = q.gt("id", after);
+    const { data, error } = await q;
+    if (error) { console.error("harvest-ingest export read failed", error.code, error.message); return out({ error: "read failed" }, 500); }
+    const rows = (data ?? []).map((r: any) => ({ id: r.id, source: r.source, make: r.make, model: r.model, variant: r.variant, year: r.year, mileage: r.mileage,
+      fuel: r.fuel, gearbox: r.gearbox, seller: r.seller, price: r.price, body: r.flags?.body ?? null, cc: r.flags?.engine_cc ?? null,
+      created: String(r.created_at ?? "").slice(0, 10), last_seen: r.last_seen }));
+    return out({ rows, next: rows.length === limit ? rows[rows.length - 1].id : null });
   }
 
   if (body?.action === "upsert") {
