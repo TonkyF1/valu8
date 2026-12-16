@@ -3,7 +3,7 @@
 // then uses Lovable AI Gateway (Gemini 2.5 Flash vision, provider configurable via AI_GATEWAY_URL/AI_API_KEY/AI_MODEL) to adjust the figure
 // based on photos, mileage, history, MOT advisories and modifications.
 
-import { corsHeaders, guard, isAdminUser, json, clientIp, checkLimit, envInt, adminClient } from "../_shared/guard.ts";
+import { corsHeaders, guard, isAdminUser, json, ipKey, checkLimit, envInt, adminClient } from "../_shared/guard.ts";
 import { tradeGate, recordTradeUse } from "../_shared/tradeServer.ts";
 import { guessGearbox, hasGearbox } from "../_shared/gearbox.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
@@ -37,6 +37,8 @@ import { discardOdometerOutliers } from "../_shared/motOdometer.ts";
 import { unpricedReason } from "../_shared/unpricedReason.ts";
 import { lessCertainPriceRange } from "../_shared/cheapRange.ts";
 import { resolveVariant, perfCompReference, variantToken, reconcileProsePrices, stripPriceSentences, proseRatio, sanityVerdict, aiTextVariant, optionRegex, MIN_VARIANT_COMPS, type ShownPrices, type PerfCompRow } from "../_shared/variantGuard.ts";
+import { marketTradeAdjustment, applyTradeFactor, tradeMarketLabel, type TradeAdjustResult } from "../_shared/marketTrade.ts";
+import { MARKET_DATA } from "../_shared/marketData.ts";
 import { compAdjustedAnchor, privateFromRetail, tradeFrom, calibrateAiPrivate, privateRange, highMileagePenalty, sumPhotoImpacts, dedupeReportText, finalisePricing, reconcileMileage, mileageNoteText, marketConfidenceTier, filterCompsBySpec, dealerToPrivate, motPenaltyItems, retailFromPrivate, declaredStatusItems, applyCheapCarRules, aiPathAdjustments, type LedgerItem } from "../_shared/pricing.ts";
 import { validatePhotoInsights, fixableUpside } from "../_shared/photo-insights.ts";
 import { photoConditionScore, neutralConditionScore, expertInsightFromCondition } from "../_shared/photoCondition.ts";
@@ -758,15 +760,16 @@ Deno.serve(async (req) => {
     // saves nothing, uses no guest free-cap slot and never returns the paid-only figures.
     const quickPeek = (await req.clone().json().catch(() => null)) as { quick?: unknown; trade?: unknown } | null;
     // Valu8 Trade multi-reg mode: the quick (no-AI) price path for a signed-in Trade plan holder, returning private,
-    // trade/part-ex and dealer figures for the results table. Plan and fair use are checked server-side (tradeGate),
-    // a valuation is counted only when it is priced, and nothing is saved.
+    // trade/part-ex and dealer figures for the results table. It goes through guard() like every call (bot filter,
+    // burst/day/IP limits, trader multiplier) in its own "analyse-trade" bucket; then the plan and its fair use are
+    // checked server-side (tradeGate). A valuation is counted only when it is priced, and nothing is saved.
     const isTrade = quickPeek?.trade === true;
     const isQuick = quickPeek?.quick === true || isTrade;
     const g = isTrade
-      ? await guard(req, { feature: "analyse-trade", requireUser: true, turnstile: false, perMinute: 30 })
+      ? await guard(req, { feature: "analyse-trade", requireUser: true, turnstile: false, perMinute: 30, perDay: 1200, ipPerHour: 600 })
       : isQuick
-      ? await guard(req, { feature: "analyse-quick", requireUser: false, turnstile: false, perMinute: 6, perDay: 60, ipPerHour: 60 })
-      : await guard(req, { feature: "analyse", requireUser: false, requirePremium: true, turnstile: true, perMinute: 4, perDay: 25, ipPerHour: 40 });
+      ? await guard(req, { feature: "analyse-quick", requireUser: false, turnstile: false, perMinute: 6, perDay: 60, ipPerHour: 60, guestIpPerHour: 30 })
+      : await guard(req, { feature: "analyse", requireUser: false, requirePremium: true, turnstile: true, perMinute: 4, perDay: 25, ipPerHour: 40, guestIpPerHour: 10, guestIpPerDay: 30 });
     if (g.response) return g.response;
     if (isTrade) { const denied = await tradeGate(g.userId); if (denied) return denied; }
 
@@ -776,7 +779,7 @@ Deno.serve(async (req) => {
       if (!body || (body as any).premiumIntent === true) return json({ quick: false });
       if (!g.userId) {
         const qcap = envInt("GUEST_QUICK_DAILY_CAP", 20);
-        if (!(await checkLimit(`quick:guest:ip:${clientIp(req)}:d`, 86400, qcap))) return json({ quick: false });
+        if (!(await checkLimit(`quick:guest:ip:${await ipKey(req)}:d`, 86400, qcap))) return json({ quick: false });
       }
       (body as any).photoUrls = []; (body as any).photos = []; (body as any).guestPhotos = [];
       (body as any).refineOf = undefined; (body as any).guestSave = undefined;
@@ -793,7 +796,7 @@ Deno.serve(async (req) => {
       }
       // Per device token first; the IP only gets a shared-connection ceiling (see _shared/guestCap.ts).
       const caps = guestCaps((k) => Deno.env.get(k));
-      const ip = clientIp(req);
+      const ip = await ipKey(req);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.guestToken));
       tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
       // Refining the guest's own estimate for the same car (within 3 hours, not yet paid) re-uses its id and cap slot.
@@ -1933,6 +1936,20 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
       });
     }
 
+    // Market-adjusted trade: nudge ONLY the part-exchange figure by how far this month's trade guide move (Cap HPI) is
+    // from a usual month, by age band (capped ±5%, fades out when the data is over 30-45 days old). Private, range,
+    // ask and retail already follow live adverts and are never touched. See _shared/marketTrade.ts, docs/market-data.md.
+    let marketTrade: (TradeAdjustResult & { tradeBefore: number; tradeAfter: number }) | null = null;
+    let tradeMarketNote: string | null = null;
+    if (!valuationUnavailable && values.privateSale > 0 && values.dealerTradeIn > 0 && Number(body.year) > 1900) {
+      const mt = marketTradeAdjustment({ age: Math.max(0, CURRENT_YEAR - Number(body.year)), fuel: body.fuelType ?? null, make: body.make, model: body.model }, MARKET_DATA);
+      const before = values.dealerTradeIn;
+      const after = mt.applied ? applyTradeFactor(before, mt.factor, rangeLow, values.privateSale) : before;
+      if (after !== before) values = { ...values, dealerTradeIn: after };
+      marketTrade = { ...mt, tradeBefore: before, tradeAfter: after };
+      tradeMarketNote = after !== before ? tradeMarketLabel(mt, MARKET_DATA) : null;
+    }
+
     // Build factorsUp/Down: prefer AI output, fall back to deterministic adjustments.
     const aiUp = (ai.factorsUp ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
     const aiDown = (ai.factorsDown ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
@@ -2190,6 +2207,8 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
       // Why the valuation came out as it did (reason codes, sanity verdict, evidence counts, MOT odometer clean-up). Not shown to users.
       diagnostics: {
         v: 1,
+        // Coarse request country (Cloudflare's header, two letters; no IP or UA kept), so valuations_real can leave out the known crawl.
+        country: /^[A-Za-z]{2}$/.test(req.headers.get("cf-ipcountry") ?? "") ? String(req.headers.get("cf-ipcountry")).toUpperCase() : null,
         outcome: valuationUnavailable ? "unpriced" : lessCertainHeadline || sanityOut?.verdict === "lessCertain" ? "less_certain" : "priced",
         codes: Array.from(new Set(guardCodes)),
         sanity: sanityOut ? { verdict: sanityOut.verdict, codes: (sanityOut as any).codes ?? [], reasons: sanityOut.reasons } : null,
@@ -2198,7 +2217,10 @@ Be honest and conservative. Lean lower if there are negatives. Call out high mil
         aiPrivateRaw: Number(ai.privateSaleValue) || null,
         shownPrivate: valuationUnavailable ? null : values.privateSale,
         pricedMiles, motOdometerDiscarded: odo.discarded,
+        marketTrade: marketTrade ? { factor: marketTrade.factor, pct: marketTrade.pct, before: marketTrade.tradeBefore, after: marketTrade.tradeAfter,
+          asOf: marketTrade.asOf, agePct: marketTrade.agePct, fuelPct: marketTrade.fuelPct, freshness: marketTrade.freshness, capped: marketTrade.capped, reasons: marketTrade.reasons } : null,
       },
+      ...(tradeMarketNote && marketTrade ? { tradeMarket: { note: tradeMarketNote, pct: marketTrade.pct, asOf: marketTrade.asOf } } : {}),
       ...(ownCompsShadow ? { ownCompsShadow } : {}),
       pmShadow,
       priceFactors: priceFactors ?? undefined,

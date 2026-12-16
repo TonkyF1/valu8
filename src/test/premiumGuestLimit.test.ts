@@ -20,9 +20,11 @@ function load(name: string, overrides: Record<string, unknown> = {}, shared = tr
     .replace(/^export\s+/gm, "");
   const mocks: Record<string, unknown> = {
     Deno: { env: { get: () => undefined }, serve: (fn: typeof handler) => { handler = fn; } },
+    // The bot guard (rate limits, scraper user-agents) has its own tests; here it lets the call through.
+    guard: async () => ({ userId: null }),
     ...(shared ? {
       corsHeaders: {}, json, guard: async () => ({ userId: null }),
-      checkLimit: async () => true, clientIp: () => "test-ip", envInt: (_: string, fallback: number) => fallback,
+      checkLimit: async () => true, clientIp: () => "test-ip", ipKey: async () => "test-ip", envInt: (_: string, fallback: number) => fallback,
       adminClient: () => null,
       // B2: pure helpers the edge function imports (real implementations, so the cap numbers are tested end to end).
       ...guestCap, ...photoSanity,

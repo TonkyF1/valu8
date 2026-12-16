@@ -35,7 +35,14 @@ export function turnstileHeaders(token: string | null | undefined): Record<strin
   return token ? { "x-turnstile-token": token } : {};
 }
 
-export function Turnstile({ onToken, action }: { onToken: (t: string | null) => void; action?: string }) {
+export function Turnstile({ onToken, action, interactionOnly, onInteractive }: {
+  onToken: (t: string | null) => void;
+  action?: string;
+  /** Hide the widget unless Cloudflare needs the visitor to do something (most visitors never see it). */
+  interactionOnly?: boolean;
+  /** Called with true when the widget needs the visitor (show it) and false when it is done. */
+  onInteractive?: (needed: boolean) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY || !ref.current) return;
@@ -48,7 +55,10 @@ export function Turnstile({ onToken, action }: { onToken: (t: string | null) => 
           sitekey: TURNSTILE_SITE_KEY,
           action,
           theme: "dark",
-          callback: (t: string) => onToken(t),
+          ...(interactionOnly ? { appearance: "interaction-only" } : {}),
+          "before-interactive-callback": () => onInteractive?.(true),
+          "after-interactive-callback": () => onInteractive?.(false),
+          callback: (t: string) => { onInteractive?.(false); onToken(t); },
           "expired-callback": () => onToken(null),
           "error-callback": () => onToken(null),
         });
