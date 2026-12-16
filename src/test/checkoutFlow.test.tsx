@@ -48,6 +48,8 @@ const errorEvents = () => ev.mock.calls.filter((c) => c[0] === "checkout_error")
 beforeEach(() => {
   holdPaymentElement = false;
   resetPreparedSessions();
+  // jsdom announces itself as a robot (rightly, for the funnel); the prepare-ahead tests need a real visitor's browser.
+  Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", configurable: true });
   confirm.mockReset(); ev.mockReset(); invoke.mockReset(); WALLET_EVENT.paymentFailed.mockReset();
   sessionStorage.clear();
   invoke.mockResolvedValue({ data: { clientSecret: "test_secret_not_real", sessionId: null }, error: null });

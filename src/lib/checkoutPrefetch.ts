@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { STRIPE_PUBLISHABLE_KEY } from "@/config/stripePublic";
 import { funnelDevice, funnelSessionId } from "@/lib/funnel";
 import { getIntent } from "@/lib/intent";
+import { isAutomatedNavigator, type NavLike } from "@/lib/botSignals";
 
 export const STRIPE_PK = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined) || STRIPE_PUBLISHABLE_KEY;
 
@@ -31,8 +32,6 @@ export function rememberCheckoutSession(valuationId: string, intent: string, ses
   } catch { /* private mode: just make a new session */ }
 }
 
-/** Same bot test as the analytics (src/lib/analytics.ts). */
-const BOT_UA = /bot|crawl|spider|headless|lighthouse|prerender|slurp|facebookexternalhit|preview/i;
 const QA_SOURCES = ["v8qa", "qa_test"];
 /** QA only: ?v8_prefetch=1 switches the preparing on for an automated browser so its speed can be measured. */
 const FORCE_PARAM = "v8_prefetch";
@@ -42,7 +41,7 @@ export function prefetchAllowed(): boolean {
   try {
     if (typeof window === "undefined" || !STRIPE_PK) return false;
     if (new URLSearchParams(window.location.search).get(FORCE_PARAM) === "1") return true;
-    if (BOT_UA.test(navigator.userAgent || "") || (navigator as Navigator & { webdriver?: boolean }).webdriver === true) return false;
+    if (isAutomatedNavigator(navigator as unknown as NavLike)) return false; // same robot test as the funnel (botSignals.ts)
     const fromUrl = new URLSearchParams(window.location.search).get("utm_source");
     let stored: string | null = null;
     try { stored = (JSON.parse(sessionStorage.getItem("valu8_utm") || "null") as { utm_source?: string | null } | null)?.utm_source ?? null; } catch { /* none */ }

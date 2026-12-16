@@ -13,7 +13,7 @@ const V = "0e772a7c-7dab-4a8a-bfd6-04c0c56d294c";
 const SESSION = "cs_live_a1B2c3D4e5F6g7H8i9J0";
 const ok = { data: { clientSecret: "secret_not_real", sessionId: SESSION, reused: false }, error: null };
 const setUa = (ua: string) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
-const REAL_UA = navigator.userAgent;
+const REAL_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 
 beforeEach(() => {
   vi.useRealTimers();
