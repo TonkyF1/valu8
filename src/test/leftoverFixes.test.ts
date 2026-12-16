@@ -25,9 +25,9 @@ describe("alignRangeMentions", () => {
   it("leaves asking-range wording alone", () => {
     expect(alignRangeMentions(fiesta).sellerTip).toBe(fiesta.sellerTip);
   });
-  it("is a no-op when no headline range applies", () => {
+  it("rewrites to the mid-range headline for £5k+ cars too", () => {
     const dear = { ...fiesta, values: { privateSale: 8000, dealerTradeIn: 7000, dealerRetail: 9500 }, valueRange: { privateSaleLow: 7500, privateSaleHigh: 8500 }, headline: "typically £7,500–£8,500" };
-    expect(alignRangeMentions(dear).headline).toBe("typically £7,500–£8,500");
+    expect(alignRangeMentions(dear).headline).toBe("typically £5,750–£10,500");
   });
 });
 

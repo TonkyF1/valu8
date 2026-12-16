@@ -4,11 +4,13 @@ import { headlinePrivateText, reportPriceRange, rangeReasonCopy, RANGE_COPY, CHE
 import { normaliseReportPricing } from "@/lib/askingPrice";
 
 describe("cheap-car headline range", () => {
-  it("shows a range under £5,000 and a single figure above", () => {
+  it("shows a range under £5,000 and a mid-range band above (every priced car has a range)", () => {
     const cheap = { values: { privateSale: 1000, dealerTradeIn: 600, dealerRetail: 1500 } };
     expect(headlinePrivateText(normaliseReportPricing(cheap).privateSale, cheap)).toBe("£700–£1,500");
     const dear = { values: { privateSale: 9000, dealerTradeIn: 7000, dealerRetail: 11000 } };
-    expect(reportPriceRange(dear, normaliseReportPricing(dear).privateSale)).toBeNull();
+    expect(reportPriceRange(dear, normaliseReportPricing(dear).privateSale)).toMatchObject({ low: 6500, high: 11750, rule: "mid-range-1" });
+    const q5 = { values: { privateSale: 6050, dealerTradeIn: 4700, dealerRetail: 6550 } }; // E11 VNH 2015 Audi Q5: single £6,050 before
+    expect(headlinePrivateText(normaliseReportPricing(q5).privateSale, q5)).toBe("£4,250–£8,000");
   });
   it("keeps the stored midpoint (privateSale) unchanged", () => {
     const r = { values: { privateSale: 3000, dealerTradeIn: 2000, dealerRetail: 4200 }, priceRange: { low: 2400, high: 4100, mid: 3000 } };

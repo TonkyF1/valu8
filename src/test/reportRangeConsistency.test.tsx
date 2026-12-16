@@ -104,9 +104,12 @@ describe("one private-sale range everywhere (£2,700 Fiesta, comps band £2,500�
     expect(pdfText.some((t) => t.startsWith(`Estimated range ${reportPageText(fiesta)}`))).toBe(true);
   }, 20_000);
 
-  it("falls back to the comps band only when there is no headline range (£5k+, under 16y)", () => {
+  it("falls back to the comps band only when the car is unpriced (no headline range)", () => {
     const dear = { ...fiesta, values: { privateSale: 9000, dealerTradeIn: 7600, dealerRetail: 11000 }, valueRange: { privateSaleLow: 8600, privateSaleHigh: 9400 }, priceRange: undefined } as unknown as ValuationReport;
-    const p = normaliseReportPricing(dear);
-    expect(displayPrivateRange(dear)).toMatchObject({ headline: null, low: p.privateLow, high: p.privateHigh, text: `£${p.privateLow.toLocaleString()} – £${p.privateHigh.toLocaleString()}` });
+    // £5k+ cars now get the mid-range headline band (was: the narrow comps band, or a single figure on the free screens).
+    expect(displayPrivateRange(dear)).toMatchObject({ headline: { rule: "mid-range-1" }, low: 6500, high: 11750, text: "£6,500 – £11,750" });
+    const none = { ...dear, valuationUnavailable: true } as unknown as ValuationReport;
+    const p = normaliseReportPricing(none);
+    expect(displayPrivateRange(none)).toMatchObject({ headline: null, low: p.privateLow, high: p.privateHigh });
   });
 });

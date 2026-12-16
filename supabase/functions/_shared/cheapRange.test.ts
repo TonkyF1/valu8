@@ -9,30 +9,34 @@ Deno.test("cheap range: tiers, rounding, asymmetric", () => {
   assert(cheapPriceRange(150)!.low >= 50);
 });
 
-Deno.test("cheap range: none at £5,000+ or for bad input", () => {
-  assertEquals(cheapPriceRange(5000), null);
-  assertEquals(cheapPriceRange(12000), null);
+Deno.test("cheap range: £5,000+ gets the mid-range band (always a range when priced); none for bad input", () => {
+  assertEquals(cheapPriceRange(5000), { low: 3500, high: 6500, mid: 5000, rule: "mid-range-1" });
+  assertEquals(cheapPriceRange(6050), { low: 4250, high: 8000, mid: 6050, rule: "mid-range-1" }); // E11 VNH Audi Q5: was a single figure
+  assertEquals(cheapPriceRange(12000), { low: 7750, high: 16500, mid: 12000, rule: "mid-range-1" });
+  assertEquals(cheapPriceRange(30000)!.rule, "mid-range-1");
+  for (const p of [5000, 5050, 7777, 9999, 10000, 19999, 25000, 80000]) { const r = cheapPriceRange(p)!; assert(r.low < p && p < r.high, "range contains the figure " + p); }
   assertEquals(cheapPriceRange(0), null);
   assertEquals(cheapPriceRange(NaN), null);
   assertEquals(cheapPriceRange(undefined), null);
 });
 
-Deno.test("report range: stored range preferred, recomputed for old reports, single figure above £5k", () => {
+Deno.test("report range: stored range preferred, recomputed for old reports, mid-range band above £5k", () => {
   assertEquals(reportPriceRange({ values: { privateSale: 1000 }, priceRange: { low: 650, high: 1550, rule: "x" } })!.low, 650);
   assertEquals(reportPriceRange({ values: { privateSale: 1000 } })!.high, 1500);
   assertEquals(reportPriceRange({ values: { privateSale: 1000 }, priceRange: { low: 2000, high: 3000 } })!.low, 700); // inconsistent -> recompute
-  assertEquals(reportPriceRange({ values: { privateSale: 8000 } }), null);
+  assertEquals(reportPriceRange({ values: { privateSale: 8000 } })!.rule, "mid-range-1");
+  assertEquals(reportPriceRange({ values: { privateSale: 8000 }, priceRange: { low: 5750, high: 10500, rule: "mid-range-1" } })!.low, 5750); // stored mid-range kept
   assertEquals(reportPriceRange({ values: { privateSale: 1000 }, valuationUnavailable: true }), null);
   assertEquals(headlinePrivateText(1000), "£700–£1,500");
-  assertEquals(headlinePrivateText(8000), "£8,000");
+  assertEquals(headlinePrivateText(8000), "£5,750–£10,500");
 });
 
 import { buildReportEmail } from "./emailTemplates.ts";
-Deno.test("emails: range under £5k, single figure above", () => {
+Deno.test("emails: range under £5k and above", () => {
   const cheap = buildReportEmail("valuation", { id: "x", make: "Ford", model: "Fiesta", report: { values: { privateSale: 1000, dealerTradeIn: 600, dealerRetail: 1500 } } }, "https://u");
   assert(cheap.text.includes("£700") && cheap.text.includes("£1,500"));
   const dear = buildReportEmail("valuation", { id: "x", make: "Ford", model: "Fiesta", report: { values: { privateSale: 9000, dealerTradeIn: 7000, dealerRetail: 11000 } } }, "https://u");
-  assert(dear.text.includes("£9,000"));
+  assert(dear.text.includes("£9,000") || dear.text.includes("£6,500"), "dear email carries the figure or its range");
   const adv = buildReportEmail("advert", { id: "y", make: "Ford", model: "Ka", estimate_private: 1000, asking_price: 1200 }, "https://u");
   assert(adv.text.includes("£700 – £1,500"));
 });

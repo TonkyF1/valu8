@@ -59,6 +59,14 @@ function supabaseForUser(ctx) {
 }
 
 // supabase/functions/_shared/cheapRange.ts
+var MID_RANGE = {
+  RULE: "mid-range-1",
+  TIERS: [
+    { below: 1e4, lo: 0.73, hi: 1.3, grain: 250 },
+    { below: 2e4, lo: 0.65, hi: 1.37, grain: 250 },
+    { below: Infinity, lo: 0.65, hi: 1.37, grain: 500 }
+  ]
+};
 var CHEAP_RANGE = {
   RULE: "cheap-range-1",
   THRESHOLD: 5e3,
@@ -89,7 +97,12 @@ function cheapPriceRange(estimate, ageYears) {
     const high2 = Math.ceil(p * ot.hi / grain) * grain;
     return { low: Math.min(low2, base?.low ?? low2), high: Math.max(high2, base?.high ?? high2), mid: Math.round(p), rule: OLD_RANGE.RULE };
   }
-  if (p >= CHEAP_RANGE.THRESHOLD) return null;
+  if (p >= CHEAP_RANGE.THRESHOLD) {
+    const m = MID_RANGE.TIERS.find((x) => p < x.below);
+    const mlow = Math.max(m.grain, Math.floor(p * m.lo / m.grain) * m.grain);
+    const mhigh = Math.max(mlow + m.grain, Math.ceil(p * m.hi / m.grain) * m.grain);
+    return { low: mlow, high: mhigh, mid: Math.round(p), rule: MID_RANGE.RULE };
+  }
   const t = CHEAP_RANGE.TIERS.find((x) => p < x.below);
   const low = Math.max(t.grain, Math.floor(p * t.lo / t.grain) * t.grain);
   const high = Math.max(low + t.grain, Math.ceil(p * t.hi / t.grain) * t.grain);
@@ -99,7 +112,7 @@ function reportPriceRange(report, privateSale) {
   const p = num(privateSale ?? report?.values?.privateSale);
   if (p == null || report?.valuationUnavailable) return null;
   const s = report?.priceRange;
-  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE || s.rule === LESS_CERTAIN.RULE)) {
+  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE || s.rule === LESS_CERTAIN.RULE || s.rule === MID_RANGE.RULE)) {
     return { low: s.low, high: s.high, mid: Math.round(p), rule: String(s.rule ?? CHEAP_RANGE.RULE) };
   }
   return cheapPriceRange(p);
