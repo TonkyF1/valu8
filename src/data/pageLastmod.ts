@@ -18,6 +18,7 @@ export const PAGE_LASTMOD: Record<string, string> = {
   "/terms": "2026-11-21",
   "/disclaimers": "2026-11-06",
   "/embed-info": "2026-11-10",
+  "/trade": "2026-12-16", // new Valu8 Trade page (PR #42, copy from 16 Dec); made indexable 16 Dec 2026
   "/guides": "2026-11-21", // guide titles and descriptions updated (shown on the index)
   "/guides/what-is-my-car-worth": "2026-12-15", // FAQ names the Premium Report (was "Full seller report")
   "/guides/part-exchange-vs-private-sale": "2026-11-21", // trade-in value section
