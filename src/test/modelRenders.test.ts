@@ -33,7 +33,7 @@ describe("renderFor", () => {
     expect(r("VAUXHALL", "MOKKA X SE", 2017)).toBe("/cars/m/mokka-1.svg");
     expect(r("MERCEDES-BENZ", "E220 D AMG LINE", 2014)).toBe("/cars/m/eclass-w212.svg");
     expect(r("MERCEDES-BENZ", "E CLASS", 2019)).toBe("/cars/m/eclass-w213.svg");
-    expect(r("MERCEDES-BENZ", "E220 D AMG LINE ESTATE", 2019)).toBeNull();
+    expect(r("MERCEDES-BENZ", "E220 D AMG LINE ESTATE", 2019)).toBe("/cars/m/eclass-estate-s213.svg");
     expect(r("PEUGEOT", "PARTNER", 2020, "PANEL VAN")).toBe("/cars/m/berlingo-3.svg");
     expect(r("FORD", "TRANSIT CONNECT", 2018)).toBe("/cars/m/tconnect-2.svg");
     expect(r("NISSAN", "QASHQAI", 2010)).toBe("/cars/m/qashqai-j10.svg");
@@ -41,15 +41,15 @@ describe("renderFor", () => {
     expect(r("JAGUAR", "F-PACE", 2018)).toBe("/cars/m/fpace-1.svg");
     expect(r("JAGUAR", "XF SPORTBRAKE", 2018)).toBeNull();
     expect(r("BMW", "520D M SPORT", 2019)).toBe("/cars/m/5series-g30.svg");
-    expect(r("PEUGEOT", "308 SW", 2017)).toBeNull();
+    expect(r("PEUGEOT", "308 SW", 2017)).toBe("/cars/m/308-sw-t9.svg");
     expect(r("HONDA", "CR-V", 2016)).toBe("/cars/m/crv-4.svg");
   });
   it("falls back for other generations, other shapes, supercars and unknowns", () => {
     expect(r("LAND ROVER", "R ROVER EVOQUE DYN SE D MHEV A", 2024)).toBeNull();
     expect(r("MINI", "COUNTRYMAN COOPER SD ALL4", 2009)).toBeNull();
     expect(r("VOLKSWAGEN", "GOLF", 1998)).toBeNull();
-    expect(r("VOLKSWAGEN", "GOLF", 2016, "ESTATE")).toBeNull();
-    expect(r("BMW", "3 SERIES TOURING", 2016)).toBeNull();
+    expect(r("VOLKSWAGEN", "GOLF", 2016, "ESTATE")).toBe("/cars/m/golf-estate-mk7.svg");
+    expect(r("BMW", "3 SERIES TOURING", 2016)).toBe("/cars/m/3series-touring-f31.svg");
     expect(r("BMW", "M3 COMPETITION M XDRIVE AUTO", 2023)).toBeNull();
     expect(r("MERCEDES-BENZ", "CLA", 2015)).toBeNull();
     expect(r("FORD", "TRANSIT COURIER", 2018)).toBeNull();
@@ -130,9 +130,9 @@ describe("renderFor", () => {
   it("batch 3: other generations, estates and other shapes keep the body-type render", () => {
     expect(r("BMW", "320D TOURING", 2009)).toBeNull();
     expect(r("BMW", "330I CONVERTIBLE", 2010)).toBeNull();
-    expect(r("SKODA", "SUPERB", 2018, "ESTATE")).toBeNull();
+    expect(r("SKODA", "SUPERB", 2018, "ESTATE")).toBe("/cars/m/superb-estate-3.svg");
     expect(r("MAZDA", "6", 2016, "ESTATE")).toBeNull();
-    expect(r("FORD", "MONDEO", 2016, "ESTATE")).toBeNull();
+    expect(r("FORD", "MONDEO", 2016, "ESTATE")).toBe("/cars/m/mondeo-estate-mk5.svg");
     expect(r("FORD", "GRAND C-MAX", 2016)).toBeNull();
     expect(r("CITROEN", "DS3 CABRIO", 2014)).toBeNull();
     expect(r("DS", "DS 3 CROSSBACK", 2020)).toBeNull();
@@ -205,20 +205,167 @@ describe("renderFor", () => {
   ])("selects Audi %s %s (%s)", (make, model, year, id) => {
     expect(r(make as string, model as string, year as number)).toBe(`/cars/m/${id}.svg`);
   });
-  it("keeps Audi estates, cabriolets and coupe variants on the body-type fallback", () => {
-    expect(r("AUDI", "A6 AVANT", 2021)).toBeNull();
-    expect(r("AUDI", "RS6 AVANT", 2021)).toBeNull();
+  it("keeps Audi allroads, cabriolets and sportbacks on the body-type fallback", () => {
+    expect(r("AUDI", "A6 AVANT", 2021)).toBe("/cars/m/a6-avant-c8.svg");
+    expect(r("AUDI", "RS6 AVANT", 2021)).toBe("/cars/m/a6-avant-c8.svg");
     expect(r("AUDI", "A4 ALLROAD", 2019)).toBeNull();
     expect(r("AUDI", "A5 CABRIOLET", 2019)).toBeNull();
-    expect(r("AUDI", "A5 COUPE", 2019)).toBeNull();
+    expect(r("AUDI", "A5 COUPE", 2019)).toBe("/cars/m/a5-coupe-b9.svg");
     expect(r("AUDI", "TT ROADSTER", 2017)).toBeNull();
     expect(r("AUDI", "E-TRON SPORTBACK", 2021)).toBeNull();
     expect(r("AUDI", "TT", 2017, "COUPE")).toBe("/cars/m/tt-8s.svg");
   });
   it("does not substitute a hatchback or saloon for other new body variants", () => {
     expect(r("TOYOTA", "COROLLA TOURING SPORTS", 2021)).toBeNull();
-    expect(r("VOLKSWAGEN", "PASSAT", 2020, "ESTATE")).toBeNull();
+    expect(r("VOLKSWAGEN", "PASSAT", 2020, "ESTATE")).toBe("/cars/m/passat-estate-b8.svg");
     expect(r("TOYOTA", "YARIS CROSS", 2022)).toBeNull();
     expect(r("VAUXHALL", "ASTRA GTC", 2013)).toBeNull();
+  });
+});
+
+describe("renderFor batch 4: estates, open cars, coupes and SUVs recorded as estates", () => {
+  it.each([
+    ["BMW", "320D TOURING", 2014, undefined, "3series-touring-f31"],
+    ["BMW", "3 SERIES", 2021, "ESTATE", "3series-touring-g21"],
+    ["AUDI", "A4 AVANT", 2012, undefined, "a4-avant-b8"],
+    ["SKODA", "OCTAVIA", 2016, "ESTATE", "octavia-estate-mk3"],
+    ["SKODA", "OCTAVIA", 2022, "ESTATE", "octavia-estate-mk4"],
+    ["VOLKSWAGEN", "GOLF", 2018, "ESTATE", "golf-estate-mk7"],
+    ["FORD", "FOCUS", 2013, "ESTATE", "focus-estate-mk3"],
+    ["FORD", "FOCUS ST-LINE X ESTATE", 2020, undefined, "focus-estate-mk4"],
+    ["FORD", "MONDEO", 2012, "ESTATE", "mondeo-estate-mk4"],
+    ["MERCEDES-BENZ", "C220 D SPORT ESTATE", 2017, undefined, "cclass-estate-s205"],
+    ["VOLKSWAGEN", "PASSAT", 2012, "ESTATE", "passat-estate-b7"],
+    ["VAUXHALL", "ASTRA SPORTS TOURER", 2018, undefined, "astra-estate-k"],
+    ["VAUXHALL", "INSIGNIA", 2013, "ESTATE", "insignia-estate-a"],
+    ["BMW", "520D TOURING", 2013, undefined, "5series-touring-f11"],
+    ["BMW", "520D", 2019, "ESTATE", "5series-touring-g31"],
+    ["AUDI", "A6", 2014, "ESTATE", "a6-avant-c7"],
+    ["SEAT", "LEON ST FR", 2016, undefined, "leon-st-mk3"],
+    ["PEUGEOT", "308 SW", 2016, undefined, "308-sw-t9"],
+    ["KIA", "CEED SW", 2015, undefined, "ceed-sw-2"],
+    ["KIA", "CEE'D", 2014, "ESTATE", "ceed-sw-2"],
+    ["VOLVO", "V60", 2015, undefined, "v60-1"],
+    ["MAZDA", "MX-5", 2017, undefined, "mx5-nd"],
+    ["MAZDA", "MX-5", 2010, "CONVERTIBLE", "mx5-nc"],
+    ["MINI", "COOPER CONVERTIBLE", 2018, undefined, "mini-convertible-f57"],
+    ["MINI", "COOPER S", 2012, "CONVERTIBLE", "mini-convertible-r57"],
+    ["AUDI", "A3 CABRIOLET", 2017, undefined, "a3-cabriolet-8v"],
+    ["FIAT", "500C", 2016, undefined, "500c"],
+    ["BMW", "420D M SPORT", 2016, "COUPE", "4series-f32"],
+    ["BMW", "218I SPORT COUPE", 2016, undefined, "2series-f22"],
+    ["AUDI", "A5", 2010, "COUPE", "a5-coupe-b8"],
+    ["FORD", "MUSTANG", 2019, undefined, "mustang-s550"],
+  ])("estate, open and coupe variants: %s %s %s %s", (make, model, year, body, id) => {
+    expect(r(make as string, model as string, year as number, body as string | undefined)).toBe(`/cars/m/${id}.svg`);
+  });
+  it("keeps the plain hatch or saloon render when nothing says the car is an estate, convertible or coupe", () => {
+    expect(r("FORD", "FOCUS ST-LINE", 2016)).toBe("/cars/m/focus-mk3.svg");
+    expect(r("FORD", "FOCUS ST-LINE", 2016, "HATCHBACK")).toBe("/cars/m/focus-mk3.svg");
+    expect(r("SKODA", "OCTAVIA", 2016, "HATCHBACK")).toBe("/cars/m/octavia-mk3.svg");
+    expect(r("SEAT", "LEON FR", 2016)).toBe("/cars/m/leon-mk3.svg");
+    expect(r("BMW", "320D", 2016)).toBe("/cars/m/3series-f30.svg");
+    expect(r("MINI", "COOPER", 2018)).toBe("/cars/m/mini-f56.svg");
+    expect(r("FIAT", "500", 2016)).toBe("/cars/m/fiat500.svg");
+    expect(r("AUDI", "A3", 2016, "HATCHBACK")).toBe("/cars/m/a3-8v.svg");
+    expect(r("AUDI", "A5", 2012)).toBeNull();
+    expect(r("BMW", "218I", 2016)).toBeNull();
+    expect(r("BMW", "420D", 2016)).toBeNull();
+  });
+  it("does not use an estate, open or coupe render for the wrong variant", () => {
+    expect(r("BMW", "420D GRAN COUPE", 2016, "COUPE")).toBeNull();
+    expect(r("BMW", "218D ACTIVE TOURER", 2016, "MPV")).toBeNull();
+    expect(r("BMW", "218I GRAN TOURER", 2016, "MPV")).toBeNull();
+    expect(r("MAZDA", "MX-5 RF", 2018, "COUPE")).toBeNull();
+    expect(r("MAZDA", "MX-5", 2018, "COUPE")).toBeNull();
+    expect(r("FORD", "MUSTANG MACH-E", 2022)).toBeNull();
+    expect(r("FORD", "MUSTANG", 2019, "CONVERTIBLE")).toBeNull();
+    expect(r("VOLKSWAGEN", "GOLF ALLTRACK", 2018, "ESTATE")).toBeNull();
+    expect(r("VOLKSWAGEN", "PASSAT ALLTRACK", 2018, "ESTATE")).toBeNull();
+    expect(r("SKODA", "OCTAVIA SCOUT", 2018, "ESTATE")).toBeNull();
+    expect(r("AUDI", "A4 ALLROAD", 2018, "ESTATE")).toBeNull();
+    expect(r("AUDI", "A6 ALLROAD", 2018, "ESTATE")).toBeNull();
+    expect(r("VOLVO", "V60 CROSS COUNTRY", 2018)).toBeNull();
+    expect(r("SEAT", "LEON X-PERIENCE", 2016, "ESTATE")).toBeNull();
+    expect(r("MINI", "COOPER CLUBMAN", 2018, "ESTATE")).toBeNull();
+    expect(r("MINI", "COOPER CONVERTIBLE", 2018, "HATCHBACK")).toBeNull();
+    expect(r("FORD", "FOCUS", 2016, "ESTATE")).toBe("/cars/m/focus-estate-mk3.svg");
+    expect(r("FORD", "FOCUS", 2016, "PANEL VAN")).toBeNull();
+    expect(r("FORD", "FOCUS ST-LINE", 2016, "CONVERTIBLE")).toBeNull();
+  });
+  it.each([
+    ["FORD", "KUGA", 2016, "kuga-mk2"],
+    ["NISSAN", "QASHQAI", 2018, "qashqai-j11"],
+    ["NISSAN", "JUKE", 2015, "juke-f15"],
+    ["BMW", "X1", 2017, "x1-f48"],
+    ["BMW", "X1", 2012, "x1-e84"],
+    ["BMW", "X2", 2020, "x2-f39"],
+    ["BMW", "X3", 2020, "x3-g01"],
+    ["AUDI", "Q5", 2019, "q5-fy"],
+    ["AUDI", "Q3", 2015, "q3-mk1"],
+    ["VOLKSWAGEN", "TIGUAN", 2019, "tiguan-mk2"],
+    ["VOLKSWAGEN", "T-ROC", 2020, "troc-1"],
+    ["LAND ROVER", "RANGE ROVER EVOQUE", 2015, "evoque-mk1"],
+    ["LAND ROVER", "DISCOVERY SPORT", 2018, "disco-sport"],
+    ["HONDA", "CR-V", 2015, "crv-4"],
+    ["HONDA", "HR-V", 2018, "hrv-2"],
+    ["KIA", "SPORTAGE", 2018, "sportage-ql"],
+    ["HYUNDAI", "TUCSON", 2018, "tucson-3"],
+    ["HYUNDAI", "KONA", 2019, "kona-1"],
+    ["MAZDA", "CX-5", 2019, "cx5-mk2"],
+    ["VOLVO", "XC60", 2019, "xc60-mk2"],
+    ["SKODA", "KODIAQ", 2019, "kodiaq"],
+    ["SKODA", "YETI", 2014, "yeti"],
+    ["RENAULT", "CAPTUR", 2021, "captur-2"],
+    ["CUPRA", "FORMENTOR", 2022, "formentor"],
+    ["PEUGEOT", "3008", 2019, "3008-mk2"],
+    ["SUZUKI", "VITARA", 2018, "vitara-ly"],
+    ["TOYOTA", "C-HR", 2019, "chr-1"],
+    ["JAGUAR", "F-PACE", 2019, "fpace-1"],
+    ["AUDI", "Q7", 2018, "q7-4m"],
+    ["AUDI", "Q3 SPORTBACK", 2021, "q3-sportback"],
+  ])("an SUV that the lookup reports as an ESTATE still gets its own render: %s %s %s", (make, model, year, id) => {
+    expect(r(make, model, year, "ESTATE")).toBe(`/cars/m/${id}.svg`);
+    expect(r(make, model, year, "SUV")).toBe(`/cars/m/${id}.svg`);
+    expect(r(make, model, year, "4X4")).toBe(`/cars/m/${id}.svg`);
+    expect(r(make, model, year, "WAGON")).toBe(`/cars/m/${id}.svg`);
+    expect(r(make, model, year)).toBe(`/cars/m/${id}.svg`);
+  });
+  it("an SUV reported as an estate is still refused for a convertible, pick-up or van", () => {
+    expect(r("LAND ROVER", "RANGE ROVER EVOQUE", 2015, "CONVERTIBLE")).toBeNull();
+    expect(r("FORD", "KUGA", 2016, "PANEL VAN")).toBeNull();
+    expect(r("MITSUBISHI", "OUTLANDER", 2016, "PICKUP")).toBeNull();
+  });
+  it("hatchbacks recorded as an estate do not borrow a hatchback render", () => {
+    expect(r("HONDA", "JAZZ", 2018, "ESTATE")).toBeNull();
+    expect(r("NISSAN", "MICRA", 2019, "ESTATE")).toBeNull();
+  });
+  it.each([
+    ["HONDA", "JAZZ", 2018, "jazz-3"], ["NISSAN", "MICRA", 2019, "micra-k14"], ["FIAT", "PANDA", 2016, "panda-3"],
+    ["HYUNDAI", "I30", 2019, "i30-pd"], ["HYUNDAI", "I30", 2014, "i30-gd"], ["KIA", "RIO", 2019, "rio-yb"],
+    ["RENAULT", "MEGANE", 2019, "megane-4"], ["HYUNDAI", "I10", 2021, "i10-3"], ["HYUNDAI", "I20", 2022, "i20-3"],
+    ["SEAT", "LEON", 2022, "leon-mk4"], ["TOYOTA", "PRIUS", 2012, "prius-xw30"], ["TOYOTA", "PRIUS", 2018, "prius-xw50"],
+    ["SKODA", "CITIGO", 2016, "citigo"], ["HYUNDAI", "IONIQ", 2019, "ioniq-1"], ["HYUNDAI", "IONIQ ELECTRIC", 2019, "ioniq-1"],
+  ])("batch 4 hatchbacks: %s %s %s", (make, model, year, id) => {
+    expect(r(make, model, year)).toBe(`/cars/m/${id}.svg`);
+    expect(r(make, model, year, "HATCHBACK")).toBe(`/cars/m/${id}.svg`);
+  });
+  it("batch 4 does not catch other generations or other cars", () => {
+    expect(r("HYUNDAI", "IONIQ 5", 2022)).toBeNull();
+    expect(r("TOYOTA", "PRIUS PLUG-IN", 2018)).toBeNull();
+    expect(r("TOYOTA", "PRIUS+", 2015)).toBeNull();
+    expect(r("HONDA", "JAZZ", 2022)).toBeNull();
+    expect(r("SEAT", "LEON", 2012)).toBeNull();
+    expect(r("RENAULT", "MEGANE", 2012, "ESTATE")).toBeNull();
+    expect(r("BMW", "X1", 2008)).toBeNull();
+  });
+  it("batch 4 renders are the same size and format as the earlier ones", () => {
+    const ids = ["3series-touring-f31","focus-estate-mk3","astra-estate-k","a6-avant-c7","308-sw-t9","mx5-nc","500c","a5-coupe-b8","hrv-2","i30-gd","rio-yb","yeti","octavia-estate-mk4","focus-estate-mk4","a6-avant-c8","ceed-sw-2","mini-convertible-f57","a5-coupe-b9","micra-k14","captur-2","leon-mk4","citigo","a4-avant-b8","mondeo-estate-mk4","passat-estate-b8","5series-touring-f11","v60-1","mini-convertible-r57","mustang-s550","panda-3","x1-e84","prius-xw30","ioniq-1","golf-estate-mk7","mondeo-estate-mk5","passat-estate-b7","leon-st-mk3","mx5-nd","2series-f22","jazz-3","i30-pd","x2-f39","i10-3","prius-xw50","octavia-estate-mk3","4series-f32","cclass-estate-s205","cclass-estate-s204","insignia-estate-a","superb-estate-3","a3-cabriolet-8v","megane-4","i20-3","5series-touring-g31","eclass-estate-s213","3series-touring-g21","formentor"];
+    for (const id of ids) {
+      expect(MODEL_RENDERS.some((e) => e.id === id), id).toBe(true);
+      const svg = readFileSync("public/cars/m/" + id + ".svg", "utf8");
+      expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540"><image width="960" height="540" href="data:image/webp;base64,'), id).toBe(true);
+      expect(svg.length, id).toBeLessThan(90000);
+    }
   });
 });

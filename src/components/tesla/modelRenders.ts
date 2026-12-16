@@ -3,7 +3,10 @@
 // Matched on make + model + year; anything not listed (or outside a generation's years) keeps the body-type render.
 // Iconic supercars and classics are deliberately not covered.
 
-type Entry = { id: string; make: RegExp; model: RegExp; years: [number, number]; van?: boolean; coupe?: boolean; pickup?: boolean };
+type Shape = "estate" | "open" | "coupe";
+// shape: the body variant this render shows, if it is not the plain hatch/saloon/SUV. It only applies when the model name or the
+// looked-up body style says so (sig overrides the default words), or always when the model only ever comes in that shape.
+type Entry = { id: string; make: RegExp; model: RegExp; years: [number, number]; van?: boolean; coupe?: boolean; pickup?: boolean; shape?: Shape; always?: boolean; sig?: RegExp };
 
 const NOW = 2100;
 const FORD = /^ford\b/i, VW = /^(volkswagen|vw)\b/i, VAUX = /^(vauxhall|opel)\b/i, BMW = /^bmw\b/i, MB = /^mercedes/i;
@@ -211,12 +214,107 @@ export const MODEL_RENDERS: Entry[] = [
   { id: "ceed-3", make: KIA, model: /^c'?ee'?d\b(?!.*(sw|estate|sportswagon|pro|xceed))/i, years: [2019, NOW] },
   { id: "disco-4", make: LR, model: /^discovery\b(?!.*sport)/i, years: [2009, 2016] },
   { id: "civic-10", make: HONDA, model: /^civic\b(?!.*(type ?r|tourer))/i, years: [2017, 2021] },
+  // Batch 4: estates, cabriolets, coupes and more hatch/SUV generations. Estates and open cars only match when the model name or
+  // the looked-up body style says so (see shapeFits); SUV renders tolerate a body style of "ESTATE" (see SUV_IDS).
+  { id: "3series-touring-f31", make: BMW, model: /^(3 series|3\d{2}[a-z]*)\b(?!.*(gran|gt\b|convertible|coupe))/i, years: [2012, 2018], shape: "estate" },
+  { id: "3series-touring-g21", make: BMW, model: /^(3 series|3\d{2}[a-z]*)\b(?!.*(gran|gt\b|convertible|coupe))/i, years: [2019, NOW], shape: "estate" },
+  { id: "a4-avant-b8", make: AUDI, model: /^(a4|s4|rs ?4)\b(?!.*(allroad|cabrio|convertible))/i, years: [2008, 2015], shape: "estate" },
+  { id: "octavia-estate-mk3", make: SKODA, model: /^octavia\b(?!.*(scout|cross))/i, years: [2013, 2019], shape: "estate" },
+  { id: "octavia-estate-mk4", make: SKODA, model: /^octavia\b(?!.*(scout|cross))/i, years: [2020, NOW], shape: "estate" },
+  { id: "superb-estate-3", make: SKODA, model: /^superb\b(?!.*(scout|cross))/i, years: [2016, 2023], shape: "estate" },
+  { id: "golf-estate-mk7", make: VW, model: /^golf\b(?!.*(plus|sv|alltrack))/i, years: [2013, 2020], shape: "estate" },
+  { id: "focus-estate-mk3", make: FORD, model: /^focus\b/i, years: [2011, 2018], shape: "estate" },
+  { id: "focus-estate-mk4", make: FORD, model: /^focus\b/i, years: [2019, NOW], shape: "estate" },
+  { id: "mondeo-estate-mk4", make: FORD, model: /^mondeo\b/i, years: [2007, 2014], shape: "estate" },
+  { id: "mondeo-estate-mk5", make: FORD, model: /^mondeo\b/i, years: [2015, 2022], shape: "estate" },
+  { id: "cclass-estate-s204", make: MB, model: /^c[- ]?(class\b|\d{3}\b)(?!.*(coupe|cabrio|convertible|all-?terrain))/i, years: [2007, 2014], shape: "estate" },
+  { id: "cclass-estate-s205", make: MB, model: /^c[- ]?(class\b|\d{3}\b)(?!.*(coupe|cabrio|convertible|all-?terrain))/i, years: [2015, 2021], shape: "estate" },
+  { id: "passat-estate-b7", make: VW, model: /^passat\b(?!.*(alltrack|\bcc\b))/i, years: [2010, 2014], shape: "estate" },
+  { id: "passat-estate-b8", make: VW, model: /^passat\b(?!.*(alltrack|\bcc\b))/i, years: [2015, 2023], shape: "estate" },
+  { id: "astra-estate-k", make: VAUX, model: /^astra\b(?!.*(gtc|vxr))/i, years: [2016, 2021], shape: "estate" },
+  { id: "insignia-estate-a", make: VAUX, model: /^insignia\b(?!.*country)/i, years: [2009, 2016], shape: "estate" },
+  { id: "5series-touring-f11", make: BMW, model: /^(5 series|5\d{2}[a-z]*)\b(?!.*(gran|gt\b))/i, years: [2010, 2016], shape: "estate" },
+  { id: "5series-touring-g31", make: BMW, model: /^(5 series|5\d{2}[a-z]*)\b(?!.*(gran|gt\b))/i, years: [2017, 2023], shape: "estate" },
+  { id: "a6-avant-c7", make: AUDI, model: /^(a6|s6|rs ?6)\b(?!.*(allroad|e-?tron))/i, years: [2011, 2018], shape: "estate" },
+  { id: "a6-avant-c8", make: AUDI, model: /^(a6|s6|rs ?6)\b(?!.*(allroad|e-?tron))/i, years: [2019, NOW], shape: "estate" },
+  { id: "eclass-estate-s213", make: MB, model: /^e[- ]?(class\b|\d{3}\b)(?!.*(coupe|cabrio|convertible|all-?terrain))/i, years: [2016, 2023], shape: "estate" },
+  { id: "leon-st-mk3", make: SEAT, model: /^leon\b(?!.*x-?perience)/i, years: [2014, 2020], shape: "estate", sig: /\bst\b|estate|sportstourer|sports tourer|wagon/i },
+  { id: "308-sw-t9", make: PEUGEOT, model: /^308\b(?!.*gti)/i, years: [2014, 2021], shape: "estate" },
+  { id: "ceed-sw-2", make: KIA, model: /^c'?ee'?d\b(?!.*(pro|xceed))/i, years: [2012, 2018], shape: "estate", sig: /\bsw\b|sportswagon|estate|wagon/i },
+  { id: "v60-1", make: VOLVO, model: /^v60\b(?!.*cross)/i, years: [2011, 2018], shape: "estate", always: true },
+  { id: "mx5-nd", make: /^mazda\b/i, model: /^mx-?5\b(?!.*\brf\b)/i, years: [2015, 2023], shape: "open", always: true },
+  { id: "mx5-nc", make: /^mazda\b/i, model: /^mx-?5\b(?!.*\brf\b)/i, years: [2005, 2014], shape: "open", always: true },
+  { id: "mini-convertible-f57", make: MINI, model: /^(cooper|one|mini|jcw|john cooper works)\b(?!.*(countryman|clubman|paceman|coupe|roadster))/i, years: [2016, NOW], shape: "open" },
+  { id: "mini-convertible-r57", make: MINI, model: /^(cooper|one|mini|jcw|john cooper works)\b(?!.*(countryman|clubman|paceman|coupe|roadster))/i, years: [2009, 2015], shape: "open" },
+  { id: "a3-cabriolet-8v", make: AUDI, model: /^(a3|s3|rs ?3)\b/i, years: [2014, 2020], shape: "open" },
+  { id: "500c", make: /^fiat\b/i, model: /^500\s?c?\b(?!.*abarth)/i, years: [2009, 2024], shape: "open" },
+  { id: "4series-f32", make: BMW, model: /^(4 series|4\d{2}[a-z]*)\b(?!.*gran)/i, years: [2013, 2020], shape: "coupe" },
+  { id: "2series-f22", make: BMW, model: /^(2 series|2\d{2}[a-z]*)\b(?!.*(gran|tourer|active))/i, years: [2014, 2021], shape: "coupe" },
+  { id: "a5-coupe-b8", make: AUDI, model: /^(a5|s5|rs ?5)\b(?!.*sportback)/i, years: [2008, 2016], shape: "coupe" },
+  { id: "a5-coupe-b9", make: AUDI, model: /^(a5|s5|rs ?5)\b(?!.*sportback)/i, years: [2017, 2024], shape: "coupe" },
+  { id: "mustang-s550", make: FORD, model: /^mustang\b(?!.*(mach|e\b))/i, years: [2015, 2023], shape: "coupe", always: true },
+  { id: "jazz-3", make: HONDA, model: /^jazz\b/i, years: [2016, 2020] },
+  { id: "hrv-2", make: HONDA, model: /^hr-?v\b/i, years: [2015, 2021] },
+  { id: "micra-k14", make: NISSAN, model: /^micra\b/i, years: [2018, NOW] },
+  { id: "panda-3", make: /^fiat\b/i, model: /^panda\b/i, years: [2012, NOW] },
+  { id: "i30-pd", make: HYUNDAI, model: /^i30\b(?!.*(\bn\b|fastback))/i, years: [2017, 2023] },
+  { id: "i30-gd", make: HYUNDAI, model: /^i30\b/i, years: [2012, 2016] },
+  { id: "formentor", make: /^cupra\b/i, model: /^formentor\b/i, years: [2020, NOW] },
+  { id: "x1-e84", make: BMW, model: /^x1\b/i, years: [2009, 2014] },
+  { id: "x2-f39", make: BMW, model: /^x2\b/i, years: [2018, 2023] },
+  { id: "rio-yb", make: KIA, model: /^rio\b/i, years: [2017, NOW] },
+  { id: "captur-2", make: RENAULT, model: /^captur\b/i, years: [2020, NOW] },
+  { id: "megane-4", make: RENAULT, model: /^megane\b(?!.*(sport tourer|estate|grandtour|coupe|cabrio|convertible))/i, years: [2016, 2023] },
+  { id: "i10-3", make: HYUNDAI, model: /^i10\b/i, years: [2020, NOW] },
+  { id: "i20-3", make: HYUNDAI, model: /^i20\b(?!.*(coupe|active))/i, years: [2021, NOW] },
+  { id: "leon-mk4", make: SEAT, model: /^leon\b(?!.*(st\b|estate|sportstourer))/i, years: [2021, NOW] },
+  { id: "prius-xw30", make: TOYOTA, model: /^prius\b(?!.*(\+|plug|phv|prime))/i, years: [2009, 2015] },
+  { id: "prius-xw50", make: TOYOTA, model: /^prius\b(?!.*(\+|plug|phv|prime))/i, years: [2016, 2022] },
+  { id: "yeti", make: SKODA, model: /^yeti\b/i, years: [2010, 2017] },
+  { id: "citigo", make: SKODA, model: /^citigo\b/i, years: [2012, 2020] },
+  { id: "ioniq-1", make: HYUNDAI, model: /^ioniq\b(?!\s*[56]\b)/i, years: [2016, 2022] },
 ];
 
 const OTHER_SHAPES = "estate|wagon|touring|tourer|avant|allroad|convertible|cabrio|roadster|pick ?-?up|chassis|tipper|dropside|minibus|limousine";
 const NOT_THIS_SHAPE = new RegExp(`${OTHER_SHAPES}|coup`, "i");
 // Fastbacks, coupe-SUVs and the TT are coupes themselves, so a "coupe" model name or body style still matches them.
 const NOT_THIS_COUPE = new RegExp(OTHER_SHAPES, "i");
+// Lookups often report an SUV's body as "ESTATE" (it is a tall estate to DVLA and the data providers), so SUV renders must not
+// treat estate-type words as "another shape". They still reject convertibles, coupes, pick-ups and vans.
+const SUV_SHAPES = "convertible|cabrio|roadster|pick ?-?up|chassis|tipper|dropside|minibus|limousine";
+const NOT_THIS_SUV = new RegExp(`${SUV_SHAPES}|coup`, "i");
+const NOT_THIS_SUV_COUPE = new RegExp(SUV_SHAPES, "i");
+const SUV_IDS = new Set([
+  "kuga-mk2", "kuga-mk3", "puma-2", "ecosport-2", "tiguan-mk1", "tiguan-mk2", "troc-1", "tcross-1", "touareg-2", "mokka-1",
+  "crossland-x", "grandland-x", "captur-mk1", "captur-2", "kadjar-1", "qashqai-j10", "qashqai-j11", "qashqai-j12", "juke-f15",
+  "juke-f16", "xtrail-t32", "x1-f48", "x1-e84", "x2-f39", "x3-g01", "x3-f25", "q2-1", "q3-mk1", "q3-f3", "q3-sportback",
+  "q4-etron", "q4-sportback-etron", "q5-8r", "q5-fy", "q5-sportback", "q6-etron", "q7-4m", "q8-1", "etron-suv", "2008-mk1",
+  "2008-mk2", "3008-mk2", "3008-1", "5008-2", "sportage-ql", "sportage-nq5", "tucson-3", "tucson-4", "kona-1", "bayon", "ix35",
+  "evoque-mk1", "rr-sport-l494", "rangerover-l405", "disco-sport", "disco-4", "freelander-2", "velar", "countryman-f60",
+  "countryman-r60", "crv-4", "hrv-2", "xc60-mk1", "xc60-mk2", "xc40", "cx5-mk2", "vitara-ly", "outlander-3", "niro-1", "chr-1",
+  "xceed", "stonic", "renegade", "fpace-1", "arona", "ateca", "karoq", "kodiaq", "kamiq", "dacia-duster2", "formentor", "yeti",
+]);
+
+const ESTATE_SIG = /estate|wagon|touring|tourer|avant|\bsw\b|sportswagon|variant|shooting ?brake|sportbrake/i;
+const OPEN_SIG = /convertible|cabrio|roadster|spider|spyder|drophead|\bcc\b|\b500 ?c\b/i;
+const COUPE_SIG = /coup/i;
+const VAN_BODY = /van|panel|box|window|combi|kombi|lcv|light goods/;
+
+/** Does this body-variant entry (estate / open / coupe) apply to this model name and body style? */
+function shapeFits(e: Entry, model: string, body: string): boolean {
+  const text = `${model} ${body}`;
+  if (/\b(van|panel)\b|pick ?-?up/i.test(body)) return false;
+  if (e.shape === "estate") {
+    if (OPEN_SIG.test(text) || /coup|hatch|saloon|sedan/i.test(body)) return false;
+    return e.always || (e.sig ?? ESTATE_SIG).test(text);
+  }
+  if (e.shape === "open") {
+    if (/estate|wagon|hatch|saloon|sedan|suv|coupe\b(?!.*(cabrio|convertible))/i.test(body)) return false;
+    return e.always || OPEN_SIG.test(text);
+  }
+  if (OPEN_SIG.test(text) || ESTATE_SIG.test(text) || /hatch|saloon|sedan|mpv|suv/i.test(body)) return false;
+  return e.always || COUPE_SIG.test(text);
+}
 
 /** `/cars/m/<id>.svg` for a known make, model and generation, else null (caller falls back to the body-type render). */
 export function renderFor(v: { make?: string | null; model?: string | null; year?: number | null; bodyStyle?: string | null }): string | null {
@@ -227,9 +325,15 @@ export function renderFor(v: { make?: string | null; model?: string | null; year
   const body = (v.bodyStyle ?? "").toLowerCase();
   for (const e of MODEL_RENDERS) {
     if (!e.make.test(make) || !e.model.test(model) || year < e.years[0] || year > e.years[1]) continue;
-    const notShape = e.coupe ? NOT_THIS_COUPE : NOT_THIS_SHAPE;
-    if (!e.van && !e.pickup && notShape.test(model)) return null;
-    if (body && (e.van ? !/van|panel|box|window|combi|kombi|lcv|light goods/.test(body) : e.pickup ? !/pick|truck|cab|utility/.test(body) : notShape.test(body) || /van|panel/.test(body))) return null;
+    if (e.shape) {
+      if (shapeFits(e, model, body)) return `/cars/m/${e.id}.svg`;
+      continue;
+    }
+    const suv = SUV_IDS.has(e.id);
+    const notShape = suv ? (e.coupe ? NOT_THIS_SUV_COUPE : NOT_THIS_SUV) : e.coupe ? NOT_THIS_COUPE : NOT_THIS_SHAPE;
+    // A different body variant of this model may have its own entry further down, so move on rather than give up.
+    if (!e.van && !e.pickup && notShape.test(model)) continue;
+    if (body && (e.van ? !VAN_BODY.test(body) : e.pickup ? !/pick|truck|cab|utility/.test(body) : notShape.test(body) || /van|panel/.test(body))) continue;
     return `/cars/m/${e.id}.svg`;
   }
   return null;
