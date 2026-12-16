@@ -118,6 +118,18 @@ describe("market_listings sync through the harvest-ingest function (no service k
     expect(f.calls[0].url).toContain("/functions/v1/harvest-ingest");
     await expect(syncMarketListings([csv()], { env: ienv, fetchFn: fakeFetch(401, "unauthorized").fn })).rejects.toThrow(/HTTP 401/);
   });
+  it("retries a 5xx from the function (database timeout under load) but not a 401", async () => {
+    const e = { ...ienv, INGEST_RETRY_MS: "0" };
+    let n = 0; const flaky = (async () => (++n < 3 ? { ok: false, status: 500, text: async () => "boom", json: async () => ({}) } : { ok: true, status: 200, text: async () => "", json: async () => ({ newest_last_seen: "2026-12-15" }) })) as unknown as typeof fetch;
+    expect(await checkFreshness({ env: e, fetchFn: flaky, today: "2026-12-16" })).toEqual({ last: "2026-12-15", age: 1 });
+    expect(n).toBe(3);
+    const down = fakeFetch(500, "boom");
+    await expect(syncMarketListings([csv()], { env: e, fetchFn: down.fn })).rejects.toThrow(/HTTP 500/);
+    expect(down.calls).toHaveLength(3);
+    const denied = fakeFetch(401, "unauthorized");
+    await expect(syncMarketListings([csv()], { env: e, fetchFn: denied.fn })).rejects.toThrow(/HTTP 401/);
+    expect(denied.calls).toHaveLength(1);
+  });
   it("reads freshness through the function", async () => {
     const f = fakeFetch(200, JSON.stringify({ newest_last_seen: "2026-12-15", total: 9 }));
     expect(await checkFreshness({ env: ienv, fetchFn: f.fn, today: "2026-12-16" })).toEqual({ last: "2026-12-15", age: 1 });

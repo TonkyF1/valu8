@@ -37,12 +37,19 @@ export function creds(env = process.env) {
 }
 
 /** POST one action to the harvest-ingest edge function (x-harvest-token auth). */
-async function ingest(fetchFn, c, payload) {
-  const r = await fetchFn(`${c.url}/functions/v1/harvest-ingest`, {
-    method: "POST", headers: { "x-harvest-token": c.token, "Content-Type": "application/json" }, body: JSON.stringify(payload),
-  });
-  if (!r.ok) throw new Error(`harvest-ingest ${payload.action} failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
-  return r.json();
+async function ingest(fetchFn, c, payload, { retries = 3, waitMs = 3000 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    let r;
+    try {
+      r = await fetchFn(`${c.url}/functions/v1/harvest-ingest`, {
+        method: "POST", headers: { "x-harvest-token": c.token, "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+    } catch (e) { if (attempt >= retries) throw e; await new Promise((ok) => setTimeout(ok, waitMs * attempt)); continue; }
+    if (r.ok) return r.json();
+    // 5xx (e.g. a database statement timeout under load) is retried; 4xx (bad token / bad request) fails straight away.
+    if (r.status < 500 || attempt >= retries) throw new Error(`harvest-ingest ${payload.action} failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+    await new Promise((ok) => setTimeout(ok, waitMs * attempt));
+  }
 }
 
 async function post(fetchFn, { url, key }, query, prefer, body) {
@@ -63,7 +70,7 @@ export async function syncMarketListings(csvRows, { env = process.env, fetchFn =
   for (let i = 0; i < rows.length; i += batch) {
     const part = rows.slice(i, i + batch);
     if (c.ingest) {
-      const res = await ingest(fetchFn, c, { action: "upsert", rows: part });
+      const res = await ingest(fetchFn, c, { action: "upsert", rows: part }, { waitMs: env.INGEST_RETRY_MS === undefined ? 3000 : +env.INGEST_RETRY_MS });
       if (res.rejected) console.warn(`harvest-ingest refused ${res.rejected} of ${part.length} rows in this batch`);
       continue;
     }
@@ -76,7 +83,7 @@ export async function syncMarketListings(csvRows, { env = process.env, fetchFn =
 /** Newest last_seen in the table, as YYYY-MM-DD (null when empty). Throws if the table cannot be read. */
 export async function newestLastSeen({ env = process.env, fetchFn = fetch } = {}) {
   const c = creds(env);
-  if (c.ingest) return (await ingest(fetchFn, c, { action: "freshness" })).newest_last_seen ?? null;
+  if (c.ingest) return (await ingest(fetchFn, c, { action: "freshness" }, { waitMs: env.INGEST_RETRY_MS === undefined ? 3000 : +env.INGEST_RETRY_MS })).newest_last_seen ?? null;
   const r = await fetchFn(`${c.url}/rest/v1/market_listings?select=last_seen&order=last_seen.desc&limit=1`, { headers: { apikey: c.key, Authorization: "Bearer " + c.key } });
   if (!r.ok) throw new Error(`market_listings read failed: HTTP ${r.status}`);
   const j = await r.json();
