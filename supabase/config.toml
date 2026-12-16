@@ -32,3 +32,9 @@ verify_jwt = false
 
 [functions.email-valuation]
 verify_jwt = false
+
+[functions.trade]
+verify_jwt = false
+
+[functions.trade-admin]
+verify_jwt = false

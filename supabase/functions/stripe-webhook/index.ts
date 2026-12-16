@@ -2,10 +2,13 @@
 // Inactive until STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are set.
 // Full Report (metadata.kind=full_report) -> report_purchases (idempotent).
 // Syncs billing_customers and profiles.is_premium/plan via the service role.
+// Valu8 Trade (metadata.kind trade_monthly / trade_daypass, or the STRIPE_PRICE_TRADE_* prices) is handled first by
+// _shared/tradeBilling.ts and never reaches the Premium branches.
 import { adminClient, json, premiumEnforced } from "../_shared/guard.ts";
 import { stripe, verifyStripeSignature } from "../_shared/stripe.ts";
 import { sendMetaPurchase } from "../_shared/metaCapi.ts";
 import { recordPurchaseEvents, wantsRetry, type PurchaseLogResult } from "../_shared/purchaseEvents.ts";
+import { handleTradeCheckout, handleTradeSubscription, tradeKind } from "../_shared/tradeBilling.ts";
 
 const ACTIVE = new Set(["active", "trialing"]);
 
@@ -75,6 +78,12 @@ Deno.serve(async (req) => {
   let logged: PurchaseLogResult | null = null;
   try {
     const db = adminClient()!;
+    const trade = /^(checkout\.session|customer\.subscription)\./.test(String(event.type)) ? tradeKind(obj) : null;
+    if (trade) {
+      if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") await handleTradeCheckout(obj, trade, !!event.livemode);
+      else if (String(event.type).startsWith("customer.subscription.")) await handleTradeSubscription(obj, event.type === "customer.subscription.deleted");
+      return json({ received: true });
+    }
     switch (event.type) {
       case "checkout.session.async_payment_succeeded":
         if (obj.metadata?.kind === "full_report") logged = await grantReport(obj, !!event.livemode);
