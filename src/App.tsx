@@ -12,7 +12,6 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ReportErrorBoundary } from "@/components/ReportErrorBoundary";
 import { PostHogTracker } from "@/components/PostHogTracker";
-import { MetaPixelTracker } from "@/components/MetaPixelTracker";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { trackLanded } from "@/lib/funnel";
 
@@ -91,7 +90,6 @@ const App = () => (
         <AuthProvider>
           <RouteScrollTop />
           <PostHogTracker />
-          <MetaPixelTracker />
           <SiteAnalytics />
           <Suspense fallback={<PageFallback />}>
           <Routes>

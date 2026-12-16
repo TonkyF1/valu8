@@ -4,14 +4,15 @@ import type { Intent } from "@/lib/intent";
 import { evidenceChips, isLowConfidence, type ResultEvidence } from "@/lib/resultEvidence";
 import { IntentSwitch } from "@/components/IntentSwitch";
 import { track } from "@/lib/funnel";
+import { askPrefetch, prefetchOnIntent } from "@/lib/checkoutPrefetch";
 import { LOCKED_ROWS, MONEY_BACK, PREMIUM_CTA, PREMIUM_NAME, advertsTick, includesFor, unlockLine } from "./premium";
 
-/** offer_view once the offer itself is on screen (every placement, so a click is never counted without a view). */
+/** offer_view once the offer itself is on screen (every placement, so a click is never counted without a view). It also asks the page to get the checkout ready (checkoutPrefetch). */
 export function useOfferView(ref: RefObject<HTMLElement>) {
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([en]) => { if (en?.isIntersecting) { track("offer_view"); io.disconnect(); } }, { threshold: 0.25 });
+    const io = new IntersectionObserver(([en]) => { if (en?.isIntersecting) { track("offer_view"); askPrefetch(); io.disconnect(); } }, { threshold: 0.25 });
     io.observe(el);
     return () => io.disconnect();
   }, [ref]);
@@ -73,7 +74,7 @@ export function PriceUnlock({ intent, onUnlock, where, rows: count = 3 }: { inte
           </li>
         ))}
       </ul>
-      <button type="button" className="t8-btn v8-pu-btn" data-testid="price-unlock-button" onClick={onUnlock}>{PREMIUM_CTA}</button>
+      <button type="button" className="t8-btn v8-pu-btn" data-testid="price-unlock-button" onClick={onUnlock} {...prefetchOnIntent}>{PREMIUM_CTA}</button>
       <p className="v8-pu-note">One-off payment. {MONEY_BACK}</p>
     </div>
   );
@@ -150,7 +151,7 @@ export function PremiumPreview({ intent, onUnlock, adverts }: { intent: Intent; 
         <ul className="v8-pp-ticks" aria-label={`In your ${PREMIUM_NAME}`}>
           {ticks.map((t) => <li key={t}>{t}</li>)}
         </ul>
-        <button type="button" className="t8-btn v8-pu-btn" data-testid="price-unlock-button" onClick={onUnlock}>{PREMIUM_CTA}</button>
+        <button type="button" className="t8-btn v8-pu-btn" data-testid="price-unlock-button" onClick={onUnlock} {...prefetchOnIntent}>{PREMIUM_CTA}</button>
         <p className="v8-pu-note">One-off payment. {MONEY_BACK}</p>
         <p className="v8-pp-links"><a href="/example-report" target="_blank" rel="noopener">See an example report →</a><span>Secure payment by Stripe</span></p>
       </div>
@@ -181,7 +182,7 @@ export function StickyUnlockBar({ priceText, onUnlock }: { priceText: string; on
   return (
     <div className="v8-sb" data-show={show ? "1" : "0"} data-testid="sticky-unlock" aria-hidden={!show}>
       <div className="v8-sb-tx"><small>Private sale</small><strong>{priceText}</strong></div>
-      <button type="button" className="v8-sb-btn" tabIndex={show ? 0 : -1} onClick={onUnlock}>Unlock · £2.99</button>
+      <button type="button" className="v8-sb-btn" tabIndex={show ? 0 : -1} onClick={onUnlock} {...prefetchOnIntent}>Unlock · £2.99</button>
     </div>
   );
 }

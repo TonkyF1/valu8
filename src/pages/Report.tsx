@@ -2,7 +2,6 @@ import { PremiumView } from "@/components/report/PremiumView";
 import { initialReportIntent, saveIntentFor, type Intent } from "@/lib/intent";
 import { premiumEnforced, showPremiumReport } from "@/lib/entitlements";
 import { REPORT_CTA, ReportCheckout, fetchReportEntitlement, reportOfferLine } from "@/components/ReportCheckout";
-import { metaPurchaseOnce } from "@/lib/metaPixel";
 import { sumPhotoImpacts } from "../../supabase/functions/_shared/pricing";
 import { hasPhotos, normaliseReportPricing, alignRangeMentions, displayPrivateRange } from "@/lib/askingPrice";
 import { reportPriceRange, headlinePrivateText, rangeReasonCopy } from "../../supabase/functions/_shared/cheapRange";
@@ -189,10 +188,9 @@ export default function Report() {
       setPaidVia(ent.via ?? "purchase");
       // Back from Stripe AND the server says a purchase unlocked it (the webhook wrote it). The return URL alone
       // never counts, a referral unlock is not a purchase, and the authoritative count is the webhook's
-      // purchase_confirmed / report_purchased. Consented visitors only for the Pixel (same event id as the server-side Purchase).
+      // purchase_confirmed / report_purchased.
       const sid = new URLSearchParams(window.location.search).get("session_id");
       if (sid && ent.via !== "referral") {
-        metaPurchaseOnce(sid);
         evOnce("purchase", "purchase_completed", { source: "entitlement_after_return" });
         if (!paidToastShown.current) { paidToastShown.current = true; toast.success("Payment confirmed", { description: "Your Premium Report is unlocked." }); }
         // Drop ?session_id= so a reload or a copied link can't send the event again (and the id isn't left in the address bar).

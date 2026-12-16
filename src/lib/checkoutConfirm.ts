@@ -108,14 +108,14 @@ export type ConfirmOutcome =
  * Never sends returnUrl first; retries once with ours only when Stripe reports the session has none.
  */
 export async function confirmCheckout(
-  checkout: { confirm: (args?: any) => Promise<ConfirmResult | any> },
+  checkout: { confirm: (args?: Record<string, unknown>) => Promise<unknown> },
   opts: { expressCheckoutConfirmEvent?: unknown; returnUrl: () => string },
 ): Promise<ConfirmOutcome> {
   const phase: CheckoutPhase = opts.expressCheckoutConfirmEvent ? "express_confirm" : "card_confirm";
   const base = opts.expressCheckoutConfirmEvent ? { expressCheckoutConfirmEvent: opts.expressCheckoutConfirmEvent } : {};
   const attempt = async (extra?: { returnUrl: string }): Promise<{ err: unknown; kind: "result" | "exception" } | null> => {
     try {
-      const r = await checkout.confirm({ ...base, ...extra });
+      const r = (await checkout.confirm({ ...base, ...extra })) as ConfirmResult | null | undefined;
       return r?.type === "error" ? { err: r.error, kind: "result" } : null;
     } catch (e) {
       return { err: e, kind: "exception" };

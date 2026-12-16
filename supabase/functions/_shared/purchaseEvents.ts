@@ -63,10 +63,11 @@ export type LogState = "written" | "exists" | "failed";
 export interface PurchaseLogResult { funnel: LogState; site: LogState }
 
 /** Postgres unique violation: another delivery of the same payment wrote the row first. */
-const isDuplicate = (e: any) => e?.code === "23505" || /duplicate key/i.test(String(e?.message ?? ""));
+type DbError = { code?: unknown; message?: unknown } | null | undefined;
+const isDuplicate = (e: DbError) => e?.code === "23505" || /duplicate key/i.test(String(e?.message ?? ""));
 /** funnel_events.ref not there yet (function deployed before migration 0009). */
-const isMissingRef = (e: any) => e?.code === "42703" || e?.code === "PGRST204" || /\bref\b.*(column|schema cache)|column.*\bref\b/i.test(String(e?.message ?? ""));
-const logErr = (what: string, e: unknown) => console.error(what, String((e as any)?.message ?? "error").slice(0, 120));
+const isMissingRef = (e: DbError) => e?.code === "42703" || e?.code === "PGRST204" || /\bref\b.*(column|schema cache)|column.*\bref\b/i.test(String(e?.message ?? ""));
+const logErr = (what: string, e: unknown) => console.error(what, String((e as DbError)?.message ?? "error").slice(0, 120));
 
 async function writeSite(db: PurchaseDb, rows: PurchaseRows): Promise<LogState> {
   const { data, error } = await db.from("site_events").select("id").eq("event", "purchase_confirmed").eq("props->>ref", rows.ref).limit(1);

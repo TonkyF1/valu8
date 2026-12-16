@@ -83,17 +83,11 @@ export function sourceCategory(search: string, referrer: string): string {
   return "other";
 }
 
-type Listener = (step: FunnelStep) => void;
-const listeners = new Set<Listener>();
-/** Consent-gated extras (Meta Pixel) subscribe here; nothing is listening until consent. */
-export function onTrack(cb: Listener): () => void { listeners.add(cb); return () => { listeners.delete(cb); }; }
-
 export function track(step: FunnelStep, detail?: string, extra?: Partial<Utm>) {
   // Robots (crawlers, scripted or headless browsers) are never counted: they used to inflate "landed" about 25-fold.
   if (!URL_BASE || !KEY || sent.has(step) || isLocalHost() || isAutomatedClient()) return;
   sent.add(step);
   ev(step, detail ? { detail } : undefined);
-  listeners.forEach((cb) => { try { cb(step); } catch { /* ignore */ } });
   post(step, detail, extra);
 }
 
