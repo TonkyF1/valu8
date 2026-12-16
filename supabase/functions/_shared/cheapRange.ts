@@ -8,7 +8,21 @@
 //   estimate £2,000-£4,999:  x0.82 .. x1.35, £100 steps (H1 71.9% inside, n=89)
 // Overall 70.6% of H1 private adverts inside; 60.8% on the later H2 holdout (scored once, not tuned on).
 // The single midpoint (the engine's private figure) is unchanged and is still what we store (private_value).
-// Low is rounded down and high up to the step. £5,000+ estimates: no range (single figure as before).
+// Low is rounded down and high up to the step.
+// £5,000+ estimates (rule "mid-range-1", added 2026-12-16): a range is ALWAYS shown when priced. Before, £5,000+ cars under 16y
+// showed a single figure, which read as false precision and left the engine's own range (low/high) unused. Sized on the
+// time holdout (adverts first seen 2026-11-30 to 2026-12-16, relists dropped, n=901 private adverts whose estimate was £5,000+):
+// asking price / estimate has 15th-85th percentile 0.73-1.30 for £5-10k (n=657) and 0.63-1.38 for £10k+ (n=244), so about 70% of
+// private adverts fall inside, the same target as the cheap-car bands. Rounded outwards to £250 (£500 from £20k).
+
+export const MID_RANGE = {
+  RULE: "mid-range-1",
+  TIERS: [
+    { below: 10000, lo: 0.73, hi: 1.30, grain: 250 },
+    { below: 20000, lo: 0.65, hi: 1.37, grain: 250 },
+    { below: Infinity, lo: 0.65, hi: 1.37, grain: 500 },
+  ],
+} as const;
 
 export const CHEAP_RANGE = {
   RULE: "cheap-range-1",
@@ -42,7 +56,7 @@ export interface PriceRange { low: number; high: number; mid: number; rule: stri
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null);
 
-/** Range for a private estimate, or null when the estimate is missing or £5,000+. */
+/** Range for a private estimate (every tier: under £5,000, £5,000+, and the older-car widening), or null when the estimate is missing. */
 export function cheapPriceRange(estimate: unknown, ageYears?: unknown): PriceRange | null {
   const p = num(estimate);
   if (p == null) return null;
@@ -55,7 +69,12 @@ export function cheapPriceRange(estimate: unknown, ageYears?: unknown): PriceRan
     const high = Math.ceil((p * ot.hi) / grain) * grain;
     return { low: Math.min(low, base?.low ?? low), high: Math.max(high, base?.high ?? high), mid: Math.round(p), rule: OLD_RANGE.RULE };
   }
-  if (p >= CHEAP_RANGE.THRESHOLD) return null;
+  if (p >= CHEAP_RANGE.THRESHOLD) {
+    const m = MID_RANGE.TIERS.find((x) => p < x.below)!;
+    const mlow = Math.max(m.grain, Math.floor((p * m.lo) / m.grain) * m.grain);
+    const mhigh = Math.max(mlow + m.grain, Math.ceil((p * m.hi) / m.grain) * m.grain);
+    return { low: mlow, high: mhigh, mid: Math.round(p), rule: MID_RANGE.RULE };
+  }
   const t = CHEAP_RANGE.TIERS.find((x) => p < x.below)!;
   const low = Math.max(t.grain, Math.floor((p * t.lo) / t.grain) * t.grain);
   const high = Math.max(low + t.grain, Math.ceil((p * t.hi) / t.grain) * t.grain);
@@ -79,7 +98,7 @@ export function reportPriceRange(report: any, privateSale?: number | null): Pric
   const p = num(privateSale ?? report?.values?.privateSale);
   if (p == null || report?.valuationUnavailable) return null;
   const s = report?.priceRange;
-  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE || s.rule === LESS_CERTAIN.RULE)) {
+  if (s && num(s.low) && num(s.high) && s.low <= p && p <= s.high && (p < CHEAP_RANGE.THRESHOLD || s.rule === OLD_RANGE.RULE || s.rule === LESS_CERTAIN.RULE || s.rule === MID_RANGE.RULE)) {
     return { low: s.low, high: s.high, mid: Math.round(p), rule: String(s.rule ?? CHEAP_RANGE.RULE) };
   }
   return cheapPriceRange(p);
@@ -90,7 +109,7 @@ const gbp = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
 export function formatPriceRange(r: PriceRange, sep = "–"): string {
   return `${gbp(r.low)}${sep}${gbp(r.high)}`;
 }
-/** Headline private figure as text: a range when cheapPriceRange applies (under £5,000 or 16y+), else the single £ figure. */
+/** Headline private figure as text: a range for every priced car (cheap, older or mid-range rule), else the single £ figure only when unpriced. */
 export function headlinePrivateText(privateSale: number, report?: any, sep = "–"): string {
   const r = report ? reportPriceRange(report, privateSale) : cheapPriceRange(privateSale);
   return r ? formatPriceRange(r, sep) : gbp(privateSale);
@@ -101,12 +120,14 @@ export const RANGE_COPY = {
   cheap: "Prices vary more for cars under £5,000, so we show a range rather than one figure.",
   old: "Prices for older and classic cars vary widely, so we show a range.",
   fallback: "Prices for this car vary, so we show a range.",
+  mid: "Asking prices for similar cars vary quite a bit, so we show a range rather than one figure.",
   lessCertain: "Our sources disagreed more than usual on this car, so this range is wider than normal. Check similar adverts before you list.",
 } as const;
 
 export function rangeReasonCopy(range: PriceRange): string {
   if (range.rule === LESS_CERTAIN.RULE) return RANGE_COPY.lessCertain;
   if (range.rule === OLD_RANGE.RULE) return RANGE_COPY.old;
+  if (range.rule === MID_RANGE.RULE) return RANGE_COPY.mid;
   if (range.rule === CHEAP_RANGE.RULE || range.mid < CHEAP_RANGE.THRESHOLD) return RANGE_COPY.cheap;
   return RANGE_COPY.fallback;
 }
