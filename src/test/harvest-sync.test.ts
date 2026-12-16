@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-// @ts-expect-error plain .mjs modules
+// @ts-ignore plain .mjs modules (ts-expect-error fails the typecheck when the import resolves)
 import { parseRobots, robotsAllows } from "../../scripts/harvest/robots.mjs";
-// @ts-expect-error plain .mjs modules
+// @ts-ignore plain .mjs modules (ts-expect-error fails the typecheck when the import resolves)
 import { buildFeeds } from "../../scripts/harvest/fresh_feeds.mjs";
-// @ts-expect-error plain .mjs modules
+// @ts-ignore plain .mjs modules (ts-expect-error fails the typecheck when the import resolves)
 import { toMarketRow, syncable, syncMarketListings, checkFreshness, creds } from "../../scripts/harvest/market_sync.mjs";
 
 const robots = parseRobots(fs.readFileSync(path.join(__dirname, "fixtures/gumtree-robots.txt"), "utf8"));
