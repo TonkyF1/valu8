@@ -4,6 +4,7 @@ import type { RouteMeta } from "../src/data/routeMeta";
 import { getRouteMeta } from "../src/data/routeMeta";
 import { routeHtml } from "./routeHtml";
 import { GUIDES, GUIDE_ARTICLE_JSONLD_ID, guideArticleHtml, guideArticleJsonLd, guideFaqJsonLd, guidesIndexBodyHtml } from "../src/data/guides";
+import { BLOG_ARTICLE_JSONLD_ID, BLOG_POSTS, blogIndexBodyHtml, blogPostBodyHtml, blogPostJsonLd } from "../src/data/blogPosts";
 import { CAR_MODELS } from "../src/data/carModels";
 import { MODEL_PRICES } from "../src/data/modelPriceBands";
 import { hubHeadHtml, makeHeadHtml, makePageBodyHtml, registryOnlyModels, valueBodyHtml, valueFallbackBodyHtml, valueHeadHtml, valueIndexBodyHtml, valuePath, yearBodyHtml, yearPath, type ValueRef } from "../src/data/valuePages";
@@ -37,6 +38,9 @@ export function routeExtra(meta: RouteMeta): Extra | undefined {
     const e = findEnrichedYear(vy.m.slug, vy.y.year);
     return { bodyHtml: yearBodyHtml(vy.m, vy.y), ...(e ? { headHtml: '<script type="application/ld+json" id="year-faq-jsonld">' + enrichedYearFaqJsonLd(e, vy.m, vy.y) + '</script>' } : {}) };
   }
+  if (meta.path === "/blog") return { bodyHtml: blogIndexBodyHtml() };
+  const blogPost = BLOG_POSTS.find((p) => p.path === meta.path);
+  if (blogPost) return { bodyHtml: blogPostBodyHtml(blogPost), headHtml: `<script type="application/ld+json" id="${BLOG_ARTICLE_JSONLD_ID}">${blogPostJsonLd(blogPost)}</script>` };
   if (meta.path === "/guides") return { bodyHtml: guidesIndexBodyHtml() };
   const guide = GUIDES.find((g) => g.path === meta.path);
   if (guide) return { bodyHtml: guideArticleHtml(guide), headHtml: '<script type="application/ld+json" id="guide-faq-jsonld">' + guideFaqJsonLd(guide) + '</script>\n'

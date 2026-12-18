@@ -12,6 +12,7 @@ const COLS: { title: string; links: { to: string; label: string }[] }[] = [
     { to: "/how-it-works", label: "How it works" },
   ] },
   { title: "Guides", links: [
+    { to: "/blog", label: "Blog & UK car news" },
     { to: "/guides", label: "Guides" },
     { to: "/value", label: "Car values by model" },
     { to: "/example-report", label: "Example report" },

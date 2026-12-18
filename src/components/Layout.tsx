@@ -3,7 +3,7 @@ import { Link, NavLink as RouterNavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/contexts/AuthContext";
-import { ArrowLeftRight, BookOpen, Briefcase, HelpCircle, Info, LayoutDashboard, ListChecks, Menu, Plus, SearchCheck, UserCircle2, Tag, Car, FileSearch } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Briefcase, Newspaper, HelpCircle, Info, LayoutDashboard, ListChecks, Menu, Plus, SearchCheck, UserCircle2, Tag, Car, FileSearch } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { HomeLink, START_PATH } from "@/components/HomeLink";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ const PUBLIC_NAV: Item[] = [
 const DESKTOP_NAV: Item[] = [
   { to: "/how-it-works", label: "How it works", icon: ListChecks, wide: true },
   { to: "/value", label: "Car values", icon: Car, wide: true },
+  { to: "/blog", label: "Blog", icon: Newspaper, wide: true },
   { to: "/guides", label: "Guides", icon: BookOpen, wide: true },
   { to: "/pricing", label: "Pricing", icon: Tag },
   { to: "/check", label: "Check an advert", icon: SearchCheck },
@@ -36,6 +37,7 @@ const DESKTOP_NAV: Item[] = [
 const MORE_NAV: Item[] = [
   { to: "/how-it-works", label: "How it works", icon: ListChecks },
   { to: "/value", label: "Car values", icon: Car },
+  { to: "/blog", label: "Blog", icon: Newspaper },
   { to: "/guides", label: "Guides", icon: BookOpen },
   { to: "/car-history-check", label: "History check", icon: FileSearch },
   { to: "/trade", label: "Trade", icon: Briefcase },

@@ -1,5 +1,6 @@
 import { CAR_MODELS, type CarModelPage } from "./carModels";
 import { GUIDES } from "./guides";
+import { BLOG_INDEX_DESCRIPTION, BLOG_INDEX_TITLE, BLOG_POSTS } from "./blogPosts";
 import { joinMakeModel } from "./valueModels";
 import { modelDisplayName } from "./modelDisplayName";
 import { VALUE_SLUG_REGISTRY } from "./valueSlugRegistry";
@@ -79,7 +80,11 @@ export const GUIDE_ROUTES: RouteMeta[] = [
 ];
 /** Everything except the /value/* price pages. Those live in valueRoutes.ts (with the price tables) so the
  *  main bundle stays small; build-time code (vite.config.ts, sitemap, IndexNow) uses ALL_ROUTES from allRoutes.ts. */
-export const BASE_ROUTES = [...STATIC_ROUTES, ...GUIDE_ROUTES, ...CAR_MODEL_ROUTES];
+export const BLOG_ROUTES: RouteMeta[] = [
+  { path: "/blog", title: BLOG_INDEX_TITLE, description: BLOG_INDEX_DESCRIPTION, priority: "0.8", inSitemap: true },
+  ...BLOG_POSTS.map((p): RouteMeta => ({ path: p.path, title: p.seoTitle, description: p.description, priority: "0.7", inSitemap: true })),
+];
+export const BASE_ROUTES = [...STATIC_ROUTES, ...BLOG_ROUTES, ...GUIDE_ROUTES, ...CAR_MODEL_ROUTES];
 
 /** Unknown paths must not silently inherit the homepage's metadata. */
 export function getRouteMeta(path: string): RouteMeta {
