@@ -51,6 +51,8 @@ const HowItWorksPage = lazyWithPreload(() => import("./pages/HowItWorksPage"));
 const FaqPage = lazyWithPreload(() => import("./pages/FaqPage"));
 const CarHistoryCheck = lazyWithPreload(() => import("./pages/CarHistoryCheck"));
 const ExampleReportPage = lazyWithPreload(() => import("./pages/ExampleReportPage"));
+const BlogIndex = lazyWithPreload(() => import("./pages/BlogIndex"));
+const BlogPost = lazyWithPreload(() => import("./pages/BlogPost"));
 const GuidesIndex = lazyWithPreload(() => import("./pages/GuidesIndex"));
 const Guide = lazyWithPreload(() => import("./pages/Guide"));
 const EmbedInfo = lazyWithPreload(() => import("./pages/EmbedInfo"));
@@ -62,7 +64,7 @@ export function preloadRoute(path: string): Promise<unknown> {
   const table: [RegExp, { preload: () => Promise<void> }][] = [
     [/^\/value$/, ValueIndex], [/^\/value\/[^/]+$/, ModelValue], [/^\/value\/[^/]+\/\d{4}$/, ModelYearValue],
     [/^\/car-values\/[^/]+\/[^/]+$/, CarValue],
-    [/^\/guides$/, GuidesIndex], [/^\/guides\/[^/]+$/, Guide], [/^\/(about|contact)$/, About],
+    [/^\/blog$/, BlogIndex], [/^\/blog\/[^/]+$/, BlogPost], [/^\/guides$/, GuidesIndex], [/^\/guides\/[^/]+$/, Guide], [/^\/(about|contact)$/, About],
     [/^\/how-it-works$/, HowItWorksPage], [/^\/faq$/, FaqPage], [/^\/car-history-check$/, CarHistoryCheck], [/^\/pricing$/, Pricing], [/^\/check$/, Check],
     [/^\/accuracy$/, Accuracy], [/^\/example-report$/, ExampleReportPage], [/^\/embed-info$/, EmbedInfo],
     [/^\/privacy$/, Privacy], [/^\/terms$/, Terms], [/^\/disclaimers$/, Disclaimers], [/^\/bot$/, Bot],
@@ -125,6 +127,8 @@ const App = () => (
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/car-history-check" element={<CarHistoryCheck />} />
             <Route path="/example-report" element={<ExampleReportPage />} />
+            <Route path="/blog" element={<BlogIndex />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
             <Route path="/guides" element={<GuidesIndex />} />
             <Route path="/guides/:slug" element={<Guide />} />
             <Route path="/embed-info" element={<EmbedInfo />} />

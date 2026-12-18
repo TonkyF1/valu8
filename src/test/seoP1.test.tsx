@@ -16,6 +16,7 @@ import { staticPageBodyHtml } from "@/data/staticPageContent";
 import { buildRouteHtml } from "../../scripts/routePages";
 import { buildSitemap } from "../../scripts/sitemap";
 import { MAKE_PAGES } from "@/data/makePages";
+import { BLOG_POSTS } from "@/data/blogPosts";
 import { NEW_MODELS } from "../../scripts/pricebands/build";
 const NEW_MODEL_SLUGS = Object.keys(NEW_MODELS);
 
@@ -36,7 +37,7 @@ describe("sitemap URLs unchanged by P1", () => {
   // new sitemap URL in the PR.
   const APPROVED_NEW_URLS = ["/how-it-works", "/faq", "/example-report", "/guides/electric-car-value", "/car-history-check", "/value/audi", "/value/ford", "/trade"];
   // 16 Dec 2026 (Tony approved the car value pages plan): 30 more make pages and 27 new model pages.
-  APPROVED_NEW_URLS.push(...MAKE_PAGES.slice(2).map((p) => p.path), ...NEW_MODEL_SLUGS.map((s) => `/value/${s}`));
+  APPROVED_NEW_URLS.push(...MAKE_PAGES.slice(2).map((p) => p.path), ...NEW_MODEL_SLUGS.map((s) => `/value/${s}`), "/blog", ...BLOG_POSTS.map((p) => p.path));
   it("matches the pre-SEO-work sitemap (sha1 9762fe89…) once the <lastmod> dates (added 20 Nov 2026, Tony approved) and the Tony-approved new URLs are removed", () => {
     const xml = buildSitemap();
     for (const u of APPROVED_NEW_URLS) expect(xml).toContain(`<loc>https://valu8.uk${u}</loc>`);
@@ -48,7 +49,7 @@ describe("sitemap URLs unchanged by P1", () => {
       .split("\n").filter((l) => !APPROVED_NEW_URLS.some((u) => l.includes(`<loc>https://valu8.uk${u}</loc>`)));
     lines.splice(lines.indexOf(REMOVED.after) + 1, 0, REMOVED.line);
     expect(createHash("sha1").update(lines.join("\n")).digest("hex")).toBe("9762fe89e1f910e3fbb9c9884859c377c9e607ba");
-    expect((xml.match(/<url>/g) ?? []).length).toBe(321);
+    expect((xml.match(/<url>/g) ?? []).length).toBe(328);
   });
 });
 

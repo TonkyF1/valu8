@@ -59,8 +59,8 @@ describe("make pages", () => {
     expect(findMakePage("audi")?.make).toBe("Audi");
     expect(findMakePage("ford-focus")).toBeUndefined();
   });
-  it("keeps the sitemap at 321 URLs: the 261 before plus /value/audi, /value/ford, /trade, 30 more make pages and 27 new model pages (16 Dec 2026)", () => {
-    expect(ALL_ROUTES.filter((r) => r.inSitemap)).toHaveLength(321);
+  it("keeps the sitemap at 328 URLs: the 321 before plus /blog and 6 blog articles (18 Dec 2026)", () => {
+    expect(ALL_ROUTES.filter((r) => r.inSitemap)).toHaveLength(328);
   });
 });
 

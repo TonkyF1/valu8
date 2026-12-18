@@ -19,6 +19,13 @@ export const PAGE_LASTMOD: Record<string, string> = {
   "/disclaimers": "2026-11-06",
   "/embed-info": "2026-11-10",
   "/trade": "2026-12-16", // new Valu8 Trade page (PR #42, copy from 16 Dec); made indexable 16 Dec 2026
+  "/blog": "2026-12-18", // Valu8 Blog hub launched (UK car news, price moves & market intelligence)
+  "/blog/uk-used-car-market-december-2026-prices-days-to-sell-movers": "2026-12-18",
+  "/blog/what-used-cars-actually-sell-for-vs-asking-prices-uk": "2026-12-18",
+  "/blog/new-vs-used-2026-ev-discounts-zev-mandate-residuals": "2026-12-18",
+  "/blog/buying-selling-rare-classic-cars-uk-valuation-guide": "2026-12-18",
+  "/blog/car-parts-mot-advisories-hidden-costs-valuation": "2026-12-18",
+  "/blog/sell-used-car-privately-vs-part-exchange-uk": "2026-12-18",
   "/guides": "2026-11-21", // guide titles and descriptions updated (shown on the index)
   "/guides/what-is-my-car-worth": "2026-12-16", // price table refreshed to the Dec 2026 advert data (15 Dec: FAQ names the Premium Report)
   "/guides/part-exchange-vs-private-sale": "2026-11-21", // trade-in value section
