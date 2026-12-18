@@ -68,7 +68,7 @@ export const UK_MARKET_SNAPSHOT = {
   headlineStats: [
     { label: "3yr Trade Move (Dec)", value: "-3.5%", detail: "Cap HPI vs -2.0% typical Dec", tone: "down" as const },
     { label: "Avg Days to Sell", value: "34 days", detail: "EVs 26d · Diesels 40d (Autotrader)", tone: "neutral" as const },
-    { label: "Avg UK Retail Price", value: "£17,237", detail: "-2.4% YoY lfl · -1.8% MoM", tone: "down" as const },
+    { label: "Avg UK Retail Price", value: "£17,237", detail: "-2.4% YoY like-for-like (Autotrader, Nov)", tone: "down" as const },
     { label: "BoE Base Rate & GfK", value: "4.0%", detail: "Held 5–4 · Major purchase -19", tone: "neutral" as const },
   ],
   moversUp: [
@@ -103,14 +103,14 @@ export const BLOG_POSTS: BlogPost[] = [
       "Cap HPI December trade values fell 2.6% at 1 year, 3.5% at 3 years, 4.6% at 5 years and 5.0% at 10 years — deeper than December's usual ~2.0% seasonal drop.",
       "Autotrader's December speed data shows used cars averaging 34 days to sell overall, while EVs clear in 26 days (22 days for 5–10yr EVs) compared with 40 days for diesels.",
       "Biggest retail movers: Porsche Boxster (+23.8%), Toyota Yaris petrol (+16.7%) and Renault Zoe EV (+16.3%) led gains; Jaguar E-Pace diesel (-21.2%), Vauxhall Grandland (-20.7%) and BYD Seal U (-18.1%) fell sharpest.",
-      "Macro headwinds remain real: the Bank of England held base rate at 4.0% (5–4 vote) on 18 December, and GfK's major-purchase index slipped 2 points to -19.",
+      "Macro headwinds remain real: the Bank of England held base rate at 4.0% (5–4 vote) on 17 December, and GfK's major-purchase index slipped 2 points to -19.",
     ],
     sections: [
       {
         h2: "Trade values dropped faster than a typical December",
         paragraphs: [
           "December is normally a softer month for UK trade-in values as dealers trim forecourt stock before Christmas. In a typical December, Cap HPI's 3-year/60,000-mile benchmark moves by roughly -2.0%. For December 2026, it dropped -3.5% (around £730 on a typical 3-year car), with older age bands absorbing steeper reductions.",
-          "If you are part-exchanging a car this month, that gap matters. Dealers price trade-ins off live wholesale guides, so offers on 5- to 10-year-old petrol and diesel cars are noticeably sharper than they were in early autumn. Check your registration for a [free instant valuation](/valuation/new) before stepping onto a forecourt.",
+          "If you are part-exchanging a car this month, that gap matters. Dealers price trade-ins off live wholesale guides, so offers on 5- to 10-year-old petrol and diesel cars are noticeably sharper than they were in early autumn. Before stepping onto a forecourt, the [£2.99 Premium Report](/pricing) shows your private-sale, part-exchange and dealer figures side by side, so you can judge any trade-in offer against all three — or start with a [quick free estimate](/valuation/new).",
         ],
         table: {
           caption: "Cap HPI December 2026 month-on-month trade value moves by age & fuel",
@@ -132,7 +132,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         h2: "Retail prices are softening slowly, but mid-age supply is tight",
         paragraphs: [
-          "Forecourt asking prices have not fallen as fast as trade guides. Autotrader's November Retail Price Index put the average UK used car at £17,237 — down 2.4% year-on-year on a like-for-like basis and 1.8% month-on-month. Cazana's November data showed 3-year retail values dipping 0.6% (around £120), with EV retail prices edging up 0.9% while petrol (-0.6%), diesel (-0.9%) and hybrid (-1.0%) eased.",
+          "Forecourt asking prices have not fallen as fast as trade guides. Autotrader's November Retail Price Index put the average UK used car at £17,237 — down 2.4% year-on-year on a like-for-like basis. Cazana's November data showed 3-year retail values dipping 0.6% (around £120), with EV retail prices edging up 0.9% while petrol (-0.6%), diesel (-0.9%) and hybrid (-1.0%) eased.",
           "At the auction hall, BCA's November average rose 1.9% to £7,382, though BCA noted that headline gain was mix-driven while sales performance against guide weakened across almost every band. Meanwhile, structural supply remains tight: Autotrader forecasts the 5- to 7-year-old UK car parc is 37% smaller than in 2021 following the pandemic new-car shortfall, putting a floor under clean mid-age family cars.",
         ],
       },
@@ -169,7 +169,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         h2: "Rates, buyer confidence and what to watch into January 2027",
         paragraphs: [
-          "On 18 December 2026, the Bank of England held base rate at 4.0% on a narrow 5–4 vote, keeping monthly PCP and HP finance costs elevated. Alongside that, GfK's major-purchase index dropped 2 points to -19 (-8 year-on-year), confirming UK households remain price-sensitive on big-ticket purchases.",
+          "On 17 December 2026, the Bank of England held base rate at 4.0% on a narrow 5–4 vote, keeping monthly PCP and HP finance costs elevated. Alongside that, GfK's major-purchase index dropped 2 points to -19 (-8 year-on-year), confirming UK households remain price-sensitive on big-ticket purchases.",
           "For private buyers, late December and early January remain strong windows to negotiate on slower-moving diesel and petrol stock — especially if you [check an advert's asking price](/check) against live UK comparables first. For sellers, listing privately in mid-January typically catches returning demand without absorbing December's wholesale haircut. Compare live model values for the [Porsche Boxster](/value/porsche-boxster), [Toyota Yaris](/value/toyota-yaris) or [Jaguar E-Pace](/value/jaguar-e-pace) on Valu8.",
         ],
       },
@@ -250,7 +250,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         h2: "How to price for an actual sale, not just views",
         paragraphs: [
-          "If you are selling privately, start with an independent [free car valuation by reg](/valuation/new) (no email required), then price slightly above your target walk-away number to allow a polite 4%–6% negotiation buffer. Overpricing by £1,000 just to test the water usually means sitting unsold for weeks while buyers assume something is wrong with the car.",
+          "If you are selling privately, start with the [£2.99 Premium Report](/pricing), which sets out your private-sale, part-exchange and dealer figures side by side for negotiating, or a [quick free estimate by reg](/valuation/new). Then price slightly above your target walk-away number to allow a polite 4%–6% negotiation buffer. Overpricing by £1,000 just to test the water usually means sitting unsold for weeks while buyers assume something is wrong with the car.",
           "For a full breakdown of how dealer margins work, read our [private sale vs dealer prices guide](/guides/private-sale-vs-dealer-prices) or [what is my car worth](/guides/what-is-my-car-worth).",
         ],
       },
@@ -288,7 +288,7 @@ export const BLOG_POSTS: BlogPost[] = [
     keyTakeaways: [
       "SMMT reports average manufacturer discounts of £9,300 on new electric cars as brands push to meet UK ZEV mandate targets.",
       "Used EVs have already absorbed their steepest early depreciation: J.D. Power puts UK 36-month/60,000km BEV residuals at 36.5% (+0.3pt MoM), and Cap HPI December EV trade values fell just 0.9% at 3 years (+1.1% at 10 years).",
-      "Autotrader expects up to 24 more car brands — mostly Chinese — to enter the UK in 2027, keeping new-car pricing competitive while used EVs clear forecourts in 26 days.",
+      "Autotrader expects up to 24 more car brands — mostly Chinese — to enter the UK over 2027–28, keeping new-car pricing competitive while used EVs clear forecourts in 26 days.",
     ],
     sections: [
       {
@@ -316,9 +316,9 @@ export const BLOG_POSTS: BlogPost[] = [
         },
       },
       {
-        h2: "ZEV mandate talks and 24 incoming brands for 2027",
+        h2: "ZEV mandate talks and up to 24 incoming brands over 2027–28",
         paragraphs: [
-          "Two big policy and supply stories sit over 2027 residuals. First, the SMMT called on 16 December for ZEV mandate reform before Christmas, while used-EV dealers have warned that cutting the 2030 target from 80% toward ~53% could unsettle buyer confidence in second-hand EVs. Second, Autotrader expects up to 24 additional brands — predominantly Chinese — to enter the UK market in 2027, with a similar wave in 2028.",
+          "Two big policy and supply stories sit over 2027 residuals. First, the SMMT called on 16 December for ZEV mandate reform before Christmas, while used-EV dealers have warned that cutting the 2030 target from 80% toward ~53% could unsettle buyer confidence in second-hand EVs. Second, Autotrader expects up to 24 additional brands — predominantly Chinese — to enter the UK market across 2027 and 2028, roughly 10–12 of them in 2027.",
           "Chinese models are already proving quick movers on the used market: MG took four of Autotrader's top eight fastest-selling used cars of 2026 (MG ZS hybrid at 18 days, MG4 EV at 20 days), and Brego's November fastest-sellers included the Chery Tiggo 8 PHEV (20.3 days) and MG4 (21.7 days). Still, rapid new-brand entry means buyers of brand-new models should factor in uncertain 3-year resale values.",
         ],
       },
@@ -326,7 +326,7 @@ export const BLOG_POSTS: BlogPost[] = [
         h2: "New vs used in 2026: where the smart money sits",
         paragraphs: [
           "If you are buying new, only buy an EV if the manufacturer discount or salary-sacrifice tax saving absorbs the steep first-two-year drop. If you are buying with your own cash, the sweet spot in December 2026 is a 3- to 5-year-old EV such as a [Tesla Model 3](/value/tesla-model-3) or [Nissan Leaf](/value/nissan-leaf) where the original owner has already paid the steepest depreciation.",
-          "Before buying or selling any electric car, check its live UK price band with our [electric car valuation guide](/guides/electric-car-value) or run the plate for a [free Valu8 valuation](/valuation/new).",
+          "Before buying or selling any electric car, check its live UK price band with our [electric car valuation guide](/guides/electric-car-value) or run the plate through the [£2.99 Premium Report](/pricing) to compare private, part-exchange and dealer figures (a [quick free estimate](/valuation/new) is available too).",
         ],
       },
     ],
@@ -396,7 +396,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         h2: "How to price a rare car cleanly before buying or selling",
         paragraphs: [
-          "Start with a [free Valu8 valuation](/valuation/new) to pull the car's official DVSA MOT history and baseline UK market range, then cross-check the last three sold results on UK specialist auction platforms and marque forums for the exact gearbox and trim. If you're selling, invest £150–£300 in crisp daylight photographs, an underside inspection photo set and a chronological invoice summary — serious enthusiasts pay top money for transparency.",
+          "Start with a [Valu8 valuation](/valuation/new) to pull the car's official DVSA MOT history and baseline UK market range — and, if you are buying or selling, the [£2.99 Premium Report](/pricing) for private, part-exchange and dealer figures side by side — then cross-check the last three sold results on UK specialist auction platforms and marque forums for the exact gearbox and trim. If you're selling, invest £150–£300 in crisp daylight photographs, an underside inspection photo set and a chronological invoice summary — serious enthusiasts pay top money for transparency.",
         ],
       },
     ],
@@ -464,7 +464,7 @@ export const BLOG_POSTS: BlogPost[] = [
         h2: "Reading MOT advisories like a trade buyer",
         paragraphs: [
           "A single advisory for a slightly worn tyre or wiper blade is normal wear and tear. What actually hurts value is a pattern: the same suspension bush, oil leak or structural corrosion advisory appearing two or three years running tells a buyer the car has been run on a shoestring.",
-          "When you run a [free Valu8 valuation](/valuation/new), we automatically pull the official DVSA MOT history alongside your price estimate so you can spot recurring advisories and mileage jumps in seconds. For deeper detail, see our [MOT advisories and car value guide](/guides/mot-advisories-car-value).",
+          "When you run a [Valu8 valuation](/valuation/new), we automatically pull the official DVSA MOT history alongside your price estimate so you can spot recurring advisories and mileage jumps in seconds. For deeper detail, see our [MOT advisories and car value guide](/guides/mot-advisories-car-value).",
         ],
       },
       {
@@ -523,7 +523,7 @@ export const BLOG_POSTS: BlogPost[] = [
           "You don't need dealer tricks to achieve a strong private sale — just accurate pricing and zero surprises:",
         ],
         bullets: [
-          "Anchor on real UK comparables: run a [free Valu8 valuation](/valuation/new) (no email needed) to get your private-sale baseline, or unlock the £2.99 [Premium Report](/pricing) to see private, part-exchange and dealer retail side by side.",
+          "Anchor on real UK comparables: the £2.99 [Premium Report](/pricing) shows private, part-exchange and dealer retail side by side, which is the most useful view when negotiating a sale or trade-in. A [quick free estimate by reg](/valuation/new) gives you the private-sale baseline.",
           "Price with a modest negotiation buffer: list 4%–6% above your walk-away figure so buyers feel they won a deal without scaring away search clicks.",
           "Photograph properly: 15–20 sharp landscape photos in dry daylight — all four corners, wheels/tyres, dashboard with mileage and engine running, boot, and service book stamps.",
           "Be upfront on faults: disclosing a scuffed alloy or minor advisory in the advert filters out time-wasters and stops buyers trying to chip £500 off on your driveway.",
@@ -649,7 +649,7 @@ export function blogIndexBodyHtml(): string {
     (g) =>
       "<h3>" + esc(g.title) + "</h3><ul>" + g.items.map((i) => '<li><a href="' + esc(i.to) + '">' + esc(i.label) + "</a> — " + esc(i.blurb) + "</li>").join("") + "</ul>",
   ).join("");
-  return '<main id="main"><h1>' + esc(BLOG_INDEX_H1) + "</h1><p>" + esc(BLOG_INDEX_DESCRIPTION) + '</p><p><a href="/valuation/new">Get a free car valuation by reg — no email needed</a></p><section><h2>UK Market &amp; Price Snapshot (' + esc(UK_MARKET_SNAPSHOT.updatedLabel) + ")</h2><ul>" + statsHtml + "</ul></section><section><h2>Latest UK Car News &amp; Articles</h2>" + postsHtml + "</section><section><h2>Essential Valuation &amp; Selling Guides</h2>" + guidesHtml + "</section></main>";
+  return '<main id="main"><h1>' + esc(BLOG_INDEX_H1) + "</h1><p>" + esc(BLOG_INDEX_DESCRIPTION) + '</p><p><a href="/">Get a full valuation report — £2.99</a> · <a href="/valuation/new">Or run a quick free estimate — no email needed</a></p><section><h2>UK Market &amp; Price Snapshot (' + esc(UK_MARKET_SNAPSHOT.updatedLabel) + ")</h2><ul>" + statsHtml + "</ul></section><section><h2>Latest UK Car News &amp; Articles</h2>" + postsHtml + "</section><section><h2>Essential Valuation &amp; Selling Guides</h2>" + guidesHtml + "</section></main>";
 }
 
 export function blogPostBodyHtml(post: BlogPost): string {
@@ -666,5 +666,5 @@ export function blogPostBodyHtml(post: BlogPost): string {
     })
     .join("");
   const relatedVals = post.relatedValueLinks.map((l) => '<li><a href="' + esc(l.to) + '">' + esc(l.label) + "</a></li>").join("");
-  return '<main id="main"><article><p><a href="/blog">Valu8 Blog</a> · ' + esc(post.category) + " · " + esc(post.publishedLabel) + "</p><h1>" + esc(post.title) + "</h1><p>" + esc(post.excerpt) + '</p><img src="' + esc(post.image) + '" alt="' + esc(post.imageAlt) + '" /><ul>' + takeawaysHtml + "</ul>" + sectionsHtml + '<section><h2>Check live UK car values</h2><ul>' + relatedVals + '</ul><p><a href="/valuation/new">Value your car free — no email required</a></p></section><section><h2>Discussions</h2><p>Join the discussion on this article.</p></section></article></main>';
+  return '<main id="main"><article><p><a href="/blog">Valu8 Blog</a> · ' + esc(post.category) + " · " + esc(post.publishedLabel) + "</p><h1>" + esc(post.title) + "</h1><p>" + esc(post.excerpt) + '</p><img src="' + esc(post.image) + '" alt="' + esc(post.imageAlt) + '" /><ul>' + takeawaysHtml + "</ul>" + sectionsHtml + '<section><h2>Check live UK car values</h2><ul>' + relatedVals + '</ul><p><a href="/">Get a full valuation report — £2.99</a> · <a href="/valuation/new">Or run a quick free estimate — no email required</a></p></section><section><h2>Discussions</h2><p>Join the discussion on this article.</p></section></article></main>';
 }

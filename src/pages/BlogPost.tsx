@@ -240,21 +240,25 @@ export default function BlogPost() {
           {/* Valuation CTA */}
           <section className="mt-12 rounded-2xl border border-primary/25 bg-gradient-to-br from-card via-card to-primary/5 p-6 sm:p-8">
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-              Check what your car is really worth
+              Know every price before you buy, sell or negotiate
             </h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Enter any UK registration for a free private-sale estimate and official DVSA MOT history — no email or sign-up required. Upgrade to the £2.99 Premium Report for part-exchange and dealer retail figures side by side.
+              The £2.99 Premium Report shows private-sale, dealer and part-exchange figures side by side for any UK registration, with the MOT and mileage history and figures to negotiate with. One-off payment, no subscription.
             </p>
+            <p className="mt-2 text-xs text-muted-foreground">Not useful? Email us within 14 days for a full refund.</p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Button asChild className="gap-2">
-                <Link to="/valuation/new">
+                <Link to="/">
                   <Car className="h-4 w-4" aria-hidden="true" />
-                  Value a car free
+                  Get a full valuation report — £2.99
                 </Link>
               </Button>
               <Button asChild variant="outline">
                 <Link to="/check">Check an advert price</Link>
               </Button>
+              <Link to="/valuation/new" className="inline-flex min-h-[40px] items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                Or run a quick free estimate
+              </Link>
             </div>
           </section>
 

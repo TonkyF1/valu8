@@ -70,12 +70,15 @@ export default function BlogIndex() {
                 <Button asChild size="lg" className="gap-2">
                   <HomeLink focusReg>
                     <Car className="h-4 w-4" aria-hidden="true" />
-                    Value a car free — no email
+                    Get a full valuation report — £2.99
                   </HomeLink>
                 </Button>
                 <Button asChild variant="outline" size="lg">
                   <Link to="/check">Check an advert</Link>
                 </Button>
+                <HomeLink focusReg className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  Or run a quick free estimate
+                </HomeLink>
               </div>
             </div>
 
@@ -334,19 +337,23 @@ export default function BlogIndex() {
           <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-card via-card to-primary/5 p-8 sm:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-xl">
               <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-                See what your car is worth today
+                Buying, selling or negotiating? See every price.
               </h2>
               <p className="mt-2 text-sm sm:text-base text-muted-foreground leading-relaxed">
-                Free instant UK valuation by registration — no email or sign-up needed. Built from live UK adverts, mileage and official DVSA MOT history.
+                The £2.99 Premium Report puts private-sale, dealer and part-exchange figures side by side, with the MOT and mileage history and figures to negotiate with. One-off payment, no subscription.
               </p>
+              <p className="mt-2 text-xs text-muted-foreground">Not useful? Email us within 14 days for a full refund.</p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
               <Button asChild size="lg">
-                <Link to={START_PATH}>Value a car free</Link>
+                <Link to={START_PATH}>Full UK valuation report — £2.99</Link>
               </Button>
               <Button asChild variant="outline" size="lg">
                 <Link to="/value">Browse model prices</Link>
               </Button>
+              <HomeLink focusReg className="inline-flex min-h-[40px] items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                Or run a quick free estimate
+              </HomeLink>
             </div>
           </div>
         </section>
